@@ -65,7 +65,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y lld
       - uses: taiki-e/install-action@v2.87.29
         with:
-          tool: cargo-nextest@0.9.140
+          tool: cargo-nextest@0.9.143
       - uses: Swatinem/rust-cache@v2
       - name: Build nextest archive
         run: cargo nextest archive --workspace --archive-file nextest.tar.zst
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: taiki-e/install-action@v2.87.29
         with:
-          tool: cargo-nextest@0.9.140
+          tool: cargo-nextest@0.9.143
       - uses: actions/download-artifact@v8
         with:
           name: nextest-archive
