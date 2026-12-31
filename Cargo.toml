@@ -27,7 +27,7 @@ tower-http = { version = "0.7", features = ["cors", "compression-gzip", "trace",
 futures = "0.3"
 
 # Database
-sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "rust_decimal", "json"] }
+sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "rust_decimal", "json"] }
 
 # Serialization
 serde = { version = "1", features = ["derive"] }
@@ -47,7 +47,7 @@ rand = "0.10"
 reqwest = { version = "0.13", features = ["json"] }
 
 # File parsing
-calamine = { version = "0.40", features = ["dates"] }
+calamine = "0.40"
 csv = "1"
 quick-xml = "0.42"
 
@@ -57,7 +57,8 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 tracing-appender = "0.2"
 
 # Date/time, UUID, Decimal
-chrono = { version = "0.4", features = ["serde"] }
+jiff = { version = "1.1", features = ["serde"] }
+jiff-sqlx = { version = "1", features = ["postgres"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 rust_decimal = { version = "1", features = ["serde-float"] }
 
@@ -65,7 +66,7 @@ rust_decimal = { version = "1", features = ["serde-float"] }
 config = "0.15"
 
 # Feed parsing
-feed-rs = "2"
+feed-rs = "3.1"
 
 # Object storage (S3-compatible)
 #

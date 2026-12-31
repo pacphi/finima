@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -23,7 +23,7 @@ pub struct FlowCandidate {
     pub source_transaction_id: Uuid,
     pub target_transaction_id: Option<Uuid>,
     pub amount: Decimal,
-    pub flow_date: NaiveDate,
+    pub flow_date: Date,
     pub is_transfer_like: bool,
 }
 
@@ -35,7 +35,7 @@ pub struct FlowRecord {
     pub target_account_id: Option<Uuid>,
     pub target_account_name: Option<String>,
     pub amount: Decimal,
-    pub flow_date: NaiveDate,
+    pub flow_date: Date,
     pub category: Option<String>,
 }
 
@@ -158,7 +158,7 @@ pub fn detect_flows(
                 }
 
                 // Date within 2 days
-                let day_diff = (inflow_txn.date - txn.date).num_days().abs();
+                let day_diff = (inflow_txn.date - txn.date).get_days().abs();
                 if day_diff > 2 {
                     continue;
                 }
@@ -264,7 +264,7 @@ pub fn resolve_one_sided_flows_with_vectors(
 // ---------------------------------------------------------------------------
 
 /// Build Sankey diagram data from flow records for a given month.
-pub fn build_sankey_data(flows: &[FlowRecord], month: NaiveDate) -> SankeyData {
+pub fn build_sankey_data(flows: &[FlowRecord], month: Date) -> SankeyData {
     let target_year = month.year();
     let target_month = month.month();
 
@@ -401,7 +401,6 @@ pub fn build_waterfall(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
     use rust_decimal_macros::dec;
 
     fn make_txn(
@@ -413,7 +412,7 @@ mod tests {
     ) -> TransactionForAnalysis {
         TransactionForAnalysis {
             id: Uuid::from_u128(id),
-            date: NaiveDate::parse_from_str(date, "%Y-%m-%d").unwrap(),
+            date: date.parse().unwrap(),
             amount,
             description: desc.to_string(),
             merchant_name: None,
@@ -552,7 +551,7 @@ mod tests {
                 target_account_id: Some(Uuid::from_u128(2)),
                 target_account_name: Some("Savings".into()),
                 amount: dec!(500),
-                flow_date: NaiveDate::from_ymd_opt(2025, 3, 5).unwrap(),
+                flow_date: jiff::civil::date(2025, 3, 5),
                 category: None,
             },
             FlowRecord {
@@ -561,12 +560,12 @@ mod tests {
                 target_account_id: Some(Uuid::from_u128(2)),
                 target_account_name: Some("Savings".into()),
                 amount: dec!(300),
-                flow_date: NaiveDate::from_ymd_opt(2025, 3, 15).unwrap(),
+                flow_date: jiff::civil::date(2025, 3, 15),
                 category: None,
             },
         ];
 
-        let data = build_sankey_data(&flows, NaiveDate::from_ymd_opt(2025, 3, 1).unwrap());
+        let data = build_sankey_data(&flows, jiff::civil::date(2025, 3, 1));
         assert_eq!(data.nodes.len(), 2);
         assert_eq!(data.links.len(), 1);
         assert_eq!(data.links[0].value, dec!(800));
@@ -583,7 +582,7 @@ mod tests {
                 target_account_id: None,
                 target_account_name: None,
                 amount: dec!(200),
-                flow_date: NaiveDate::from_ymd_opt(2025, 3, 1).unwrap(),
+                flow_date: jiff::civil::date(2025, 3, 1),
                 category: Some("Groceries".into()),
             },
             FlowRecord {
@@ -592,7 +591,7 @@ mod tests {
                 target_account_id: None,
                 target_account_name: None,
                 amount: dec!(800),
-                flow_date: NaiveDate::from_ymd_opt(2025, 3, 1).unwrap(),
+                flow_date: jiff::civil::date(2025, 3, 1),
                 category: Some("Rent".into()),
             },
         ];
@@ -673,7 +672,7 @@ mod tests {
             source_transaction_id: Uuid::from_u128(txn_id),
             target_transaction_id: None,
             amount: dec!(100),
-            flow_date: NaiveDate::from_ymd_opt(2025, 3, 1).unwrap(),
+            flow_date: jiff::civil::date(2025, 3, 1),
             is_transfer_like: true,
         }
     }

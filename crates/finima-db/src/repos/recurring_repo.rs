@@ -1,4 +1,5 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
+use jiff_sqlx::ToSqlx;
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use sqlx::PgPool;
@@ -21,7 +22,7 @@ pub struct RecurringGroupInsert {
     pub category: String,
     pub frequency: Frequency,
     pub avg_amount: Decimal,
-    pub next_expected_date: Option<NaiveDate>,
+    pub next_expected_date: Option<Date>,
     pub metadata: serde_json::Value,
 }
 
@@ -32,7 +33,7 @@ pub struct RecurringGroupUpdate {
     pub category: Option<String>,
     pub frequency: Option<Frequency>,
     pub avg_amount: Option<Decimal>,
-    pub next_expected_date: Option<NaiveDate>,
+    pub next_expected_date: Option<Date>,
 }
 
 impl PgRecurringRepo {
@@ -69,7 +70,7 @@ impl PgRecurringRepo {
         .bind(&candidate.category)
         .bind(candidate.frequency.to_string())
         .bind(candidate.avg_amount)
-        .bind(candidate.next_expected_date)
+        .bind(candidate.next_expected_date.map(|d| d.to_sqlx()))
         .bind(&candidate.metadata)
         .fetch_one(&self.pool)
         .await?;
@@ -184,7 +185,7 @@ impl PgRecurringRepo {
         .bind(&fields.category)
         .bind(fields.frequency.map(|f| f.to_string()))
         .bind(fields.avg_amount)
-        .bind(fields.next_expected_date)
+        .bind(fields.next_expected_date.map(|d| d.to_sqlx()))
         .fetch_one(&self.pool)
         .await?;
 

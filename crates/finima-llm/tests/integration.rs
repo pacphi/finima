@@ -10,7 +10,6 @@
 //!   OLLAMA_URL         - Ollama endpoint (default: http://localhost:11434)
 //!   OLLAMA_TEST_MODEL  - Model to use for tests (default: gemma4:e4b-it-q4_K_M)
 
-use chrono::NaiveDate;
 use finima_llm::{CategorizationBatch, LlmClient, TransactionInput};
 use rust_decimal::Decimal;
 use uuid::Uuid;
@@ -24,7 +23,7 @@ fn make_test_batch(descriptions: Vec<&str>) -> CategorizationBatch {
         .iter()
         .map(|desc| TransactionInput {
             id: Uuid::new_v4(),
-            date: NaiveDate::from_ymd_opt(2026, 4, 11).unwrap(),
+            date: jiff::civil::date(2026, 4, 11),
             amount: Decimal::new(-2500, 2), // -25.00
             description: desc.to_string(),
         })
@@ -44,17 +43,17 @@ fn make_recurring_group() -> finima_llm::RecurringGroupCandidate {
         merchant_name: "Netflix".to_string(),
         transactions: vec![
             RecurringTransactionSummary {
-                date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+                date: jiff::civil::date(2026, 1, 15),
                 amount: Decimal::new(-1599, 2), // -15.99
                 description: "NETFLIX.COM MONTHLY".to_string(),
             },
             RecurringTransactionSummary {
-                date: NaiveDate::from_ymd_opt(2026, 2, 15).unwrap(),
+                date: jiff::civil::date(2026, 2, 15),
                 amount: Decimal::new(-1599, 2),
                 description: "NETFLIX.COM MONTHLY".to_string(),
             },
             RecurringTransactionSummary {
-                date: NaiveDate::from_ymd_opt(2026, 3, 15).unwrap(),
+                date: jiff::civil::date(2026, 3, 15),
                 amount: Decimal::new(-1599, 2),
                 description: "NETFLIX.COM MONTHLY".to_string(),
             },

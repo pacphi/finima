@@ -234,7 +234,6 @@ pub fn categorize_with_vector(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
     use rust_decimal::Decimal;
     use uuid::Uuid;
 
@@ -347,7 +346,7 @@ mod tests {
             id: Uuid::new_v4(),
             description: "irrelevant — using vector".into(),
             amount: Decimal::new(-575, 2),
-            date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+            date: jiff::civil::date(2026, 1, 15),
             mcc: None,
         };
         let result = categorize_with_vector(&store, &txn, &v0).expect("match");
@@ -368,7 +367,7 @@ mod tests {
             id: Uuid::new_v4(),
             description: "query".into(),
             amount: Decimal::new(0, 0),
-            date: NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
+            date: jiff::civil::date(2026, 1, 1),
             mcc: None,
         };
         // v1 is a different random unit vector — cosine similarity will

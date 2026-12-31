@@ -363,14 +363,13 @@ pub async fn categorize_batch_json(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
     use rust_decimal::Decimal;
 
     fn make_txns(count: usize) -> Vec<TransactionInput> {
         (0..count)
             .map(|i| TransactionInput {
                 id: Uuid::new_v4(),
-                date: NaiveDate::from_ymd_opt(2026, 4, 1 + (i % 28) as u32).unwrap(),
+                date: jiff::civil::date(2026, 4, 1 + (i % 28) as i8),
                 amount: Decimal::new(-(1000 + i as i64 * 100), 2),
                 description: format!("TEST MERCHANT {}", i),
             })
@@ -473,7 +472,7 @@ Done!"#;
     fn user_prompt_includes_overrides() {
         let txns = vec![TransactionInput {
             id: Uuid::new_v4(),
-            date: NaiveDate::from_ymd_opt(2026, 4, 1).unwrap(),
+            date: jiff::civil::date(2026, 4, 1),
             amount: Decimal::new(-4250, 2),
             description: "STARBUCKS #123".to_string(),
         }];

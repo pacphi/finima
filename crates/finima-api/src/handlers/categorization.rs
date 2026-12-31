@@ -9,7 +9,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::Json;
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -363,7 +363,7 @@ pub async fn run_categorization_for_account_with_upload(
                             subcategory: r.subcategory.clone(),
                             confidence: r.confidence,
                             source: MerchantSource::LlmLearned,
-                            last_seen: chrono::Utc::now(),
+                            last_seen: jiff::Timestamp::now(),
                         });
                         learned += 1;
                     }
@@ -516,7 +516,7 @@ pub struct CategorizeWithVectorRequest {
     pub transaction_id: Uuid,
     pub description: String,
     pub amount: Decimal,
-    pub date: NaiveDate,
+    pub date: Date,
     #[serde(default)]
     pub mcc: Option<u16>,
     #[serde(default)]

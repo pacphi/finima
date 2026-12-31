@@ -13,7 +13,8 @@
 //! reaching for [`start_of_month`] / [`next_month_start`] individually;
 //! the pair is harder to use incorrectly.
 
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
+use jiff::Span;
 
 use crate::Frequency;
 
@@ -24,28 +25,21 @@ use crate::Frequency;
 ///
 /// Intended for SQL predicates of the form
 /// `date >= start AND date < end`.
-pub fn month_range(anchor: NaiveDate) -> (NaiveDate, NaiveDate) {
+pub fn month_range(anchor: Date) -> (Date, Date) {
     let start = start_of_month(anchor);
     (start, next_month_start(start))
 }
 
 /// First day of the month containing `anchor`.
-pub fn start_of_month(anchor: NaiveDate) -> NaiveDate {
-    NaiveDate::from_ymd_opt(anchor.year(), anchor.month(), 1)
-        .expect("every valid NaiveDate has a first-of-month")
+pub fn start_of_month(anchor: Date) -> Date {
+    anchor.first_of_month()
 }
 
 /// First day of the month immediately after `anchor`'s month.
 ///
 /// Handles the December → January rollover.
-pub fn next_month_start(anchor: NaiveDate) -> NaiveDate {
-    if anchor.month() == 12 {
-        NaiveDate::from_ymd_opt(anchor.year() + 1, 1, 1)
-            .expect("Jan 1 of next year is always valid")
-    } else {
-        NaiveDate::from_ymd_opt(anchor.year(), anchor.month() + 1, 1)
-            .expect("month+1 ≤ 12 is always valid")
-    }
+pub fn next_month_start(anchor: Date) -> Date {
+    anchor.last_of_month().tomorrow().unwrap_or(Date::MAX)
 }
 
 /// Snap a posting date to its **billing cycle month** given the
@@ -70,10 +64,10 @@ pub fn next_month_start(anchor: NaiveDate) -> NaiveDate {
 /// For cadences without a well-defined fixed interval (Variable) the
 /// posting month is returned as-is.
 pub fn billing_cycle_month(
-    posting_date: NaiveDate,
+    posting_date: Date,
     cadence: Frequency,
-    expected_cycle_anchor: NaiveDate,
-) -> NaiveDate {
+    expected_cycle_anchor: Date,
+) -> Date {
     let Some(interval_days) = nominal_interval_days(cadence) else {
         return start_of_month(posting_date);
     };
@@ -89,13 +83,13 @@ pub fn billing_cycle_month(
     let mut cycle = expected_cycle_anchor;
     let forward = posting_date >= cycle;
 
-    let step = |d: NaiveDate, forward: bool| -> NaiveDate {
+    let step = |d: Date, forward: bool| -> Date {
         match cadence {
             Frequency::Daily | Frequency::Weekly | Frequency::Biweekly => {
                 if forward {
-                    d + chrono::Duration::days(interval_days)
+                    d + Span::new().days(interval_days)
                 } else {
-                    d - chrono::Duration::days(interval_days)
+                    d - Span::new().days(interval_days)
                 }
             }
             Frequency::Monthly
@@ -110,11 +104,9 @@ pub fn billing_cycle_month(
                     _ => unreachable!(),
                 };
                 if forward {
-                    d.checked_add_months(chrono::Months::new(months))
-                        .unwrap_or(d)
+                    d.checked_add(Span::new().months(months)).unwrap_or(d)
                 } else {
-                    d.checked_sub_months(chrono::Months::new(months))
-                        .unwrap_or(d)
+                    d.checked_sub(Span::new().months(months)).unwrap_or(d)
                 }
             }
             Frequency::Variable => d,
@@ -124,7 +116,7 @@ pub fn billing_cycle_month(
     // Bounded walk — covers a few years in either direction for
     // pathological inputs while typically terminating in 0–2 steps.
     for _ in 0..256 {
-        let diff = (posting_date - cycle).num_days().abs();
+        let diff = i64::from((posting_date - cycle).get_days().abs());
         if diff <= tolerance {
             return start_of_month(cycle);
         }
@@ -132,10 +124,10 @@ pub fn billing_cycle_month(
         if next == cycle {
             break;
         }
-        if forward && next > posting_date + chrono::Duration::days(tolerance) {
+        if forward && next > posting_date + Span::new().days(tolerance) {
             break;
         }
-        if !forward && next < posting_date - chrono::Duration::days(tolerance) {
+        if !forward && next < posting_date - Span::new().days(tolerance) {
             break;
         }
         cycle = next;
@@ -165,8 +157,8 @@ fn nominal_interval_days(freq: Frequency) -> Option<i64> {
 mod tests {
     use super::*;
 
-    fn d(s: &str) -> NaiveDate {
-        NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()
+    fn d(s: &str) -> Date {
+        s.parse().unwrap()
     }
 
     #[test]

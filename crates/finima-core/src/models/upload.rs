@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -16,5 +16,6 @@ pub struct Upload {
     pub status: UploadStatus,
     pub column_mapping: Option<serde_json::Value>,
     pub error_message: Option<String>,
-    pub uploaded_at: DateTime<Utc>,
+    #[sqlx(try_from = "jiff_sqlx::Timestamp")]
+    pub uploaded_at: Timestamp,
 }

@@ -1,4 +1,5 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
+use jiff_sqlx::ToSqlx;
 use rust_decimal::Decimal;
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -26,7 +27,7 @@ impl PgBudgetRepo {
         category: &str,
         monthly_limit: Decimal,
         rollover: bool,
-        month: NaiveDate,
+        month: Date,
     ) -> Result<Budget, AppError> {
         let budget = sqlx::query_as::<_, Budget>(
             r#"
@@ -43,7 +44,7 @@ impl PgBudgetRepo {
         .bind(category)
         .bind(monthly_limit)
         .bind(rollover)
-        .bind(month)
+        .bind(month.to_sqlx())
         .fetch_one(&self.pool)
         .await?;
 
@@ -54,7 +55,7 @@ impl PgBudgetRepo {
     pub async fn list_by_portfolio_month(
         &self,
         portfolio_id: Uuid,
-        month: NaiveDate,
+        month: Date,
     ) -> Result<Vec<Budget>, AppError> {
         let budgets = sqlx::query_as::<_, Budget>(
             r#"
@@ -65,7 +66,7 @@ impl PgBudgetRepo {
             "#,
         )
         .bind(portfolio_id)
-        .bind(month)
+        .bind(month.to_sqlx())
         .fetch_all(&self.pool)
         .await?;
 

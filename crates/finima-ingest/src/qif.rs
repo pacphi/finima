@@ -1,6 +1,6 @@
 //! QIF parser — line-oriented state machine.
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use std::str::FromStr;
 
@@ -139,7 +139,7 @@ impl FileParser for QifParser {
             .take(20)
             .map(|t| {
                 vec![
-                    t.date.format("%Y-%m-%d").to_string(),
+                    t.date.strftime("%Y-%m-%d").to_string(),
                     t.amount.to_string(),
                     t.description.clone(),
                     t.memo.clone().unwrap_or_default(),
@@ -179,14 +179,14 @@ impl FileParser for QifParser {
 /// - DD/MM/YYYY
 /// - MM-DD-YYYY
 /// - YYYY-MM-DD
-fn parse_qif_date(s: &str) -> Result<NaiveDate> {
+fn parse_qif_date(s: &str) -> Result<Date> {
     let s = s.trim();
 
     // Handle MM/DD'YY format (Quicken shorthand with apostrophe)
     if s.contains('\'') {
         let cleaned = s.replace('\'', "/");
         // Try MM/DD/YY
-        if let Ok(d) = NaiveDate::parse_from_str(&cleaned, "%m/%d/%y") {
+        if let Ok(d) = Date::strptime("%m/%d/%y", &cleaned) {
             return Ok(d);
         }
     }
@@ -194,7 +194,7 @@ fn parse_qif_date(s: &str) -> Result<NaiveDate> {
     let formats = ["%m/%d/%Y", "%m/%d/%y", "%Y-%m-%d", "%m-%d-%Y", "%d/%m/%Y"];
 
     for fmt in &formats {
-        if let Ok(d) = NaiveDate::parse_from_str(s, fmt) {
+        if let Ok(d) = Date::strptime(fmt, s) {
             return Ok(d);
         }
     }
@@ -236,7 +236,7 @@ mod tests {
     #[test]
     fn parse_qif_fields() {
         let txns = QifParser::parse(QIF_DATA.as_bytes()).unwrap();
-        assert_eq!(txns[0].date, NaiveDate::from_ymd_opt(2024, 1, 15).unwrap());
+        assert_eq!(txns[0].date, jiff::civil::date(2024, 1, 15));
         assert_eq!(txns[0].amount, Decimal::from_str("-45.99").unwrap());
         assert_eq!(txns[0].description, "Grocery Store");
         assert_eq!(txns[0].memo.as_deref(), Some("Weekly groceries"));
@@ -262,7 +262,7 @@ mod tests {
     fn parse_qif_date_apostrophe_format() {
         let data = "!Type:Bank\nD01/15'24\nT-10.00\nPTest\n^\n";
         let txns = QifParser::parse(data.as_bytes()).unwrap();
-        assert_eq!(txns[0].date, NaiveDate::from_ymd_opt(2024, 1, 15).unwrap());
+        assert_eq!(txns[0].date, jiff::civil::date(2024, 1, 15));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use chrono::Utc;
+use jiff::Timestamp;
 use uuid::Uuid;
 
 use crate::config::CategorizeConfig;
@@ -73,7 +73,7 @@ impl MerchantRegistry {
                 subcategory: seed.subcategory,
                 confidence: seed.confidence.unwrap_or(0.95),
                 source: MerchantSource::SeedData,
-                last_seen: Utc::now(),
+                last_seen: Timestamp::now(),
             };
             self.add_merchant(entry);
         }
@@ -300,7 +300,7 @@ mod tests {
             subcategory: "coffee_shops".to_string(),
             confidence: 0.95,
             source: MerchantSource::SeedData,
-            last_seen: Utc::now(),
+            last_seen: Timestamp::now(),
         });
 
         let result = reg.lookup("STARBUCKS #4928", None);
@@ -320,7 +320,7 @@ mod tests {
             subcategory: "coffee_shops".to_string(),
             confidence: 0.95,
             source: MerchantSource::SeedData,
-            last_seen: Utc::now(),
+            last_seen: Timestamp::now(),
         });
 
         let result = reg.lookup("SBUX", None);
@@ -338,7 +338,7 @@ mod tests {
             subcategory: "coffee_shops".to_string(),
             confidence: 0.95,
             source: MerchantSource::SeedData,
-            last_seen: Utc::now(),
+            last_seen: Timestamp::now(),
         });
 
         // "starbuck" is close enough to "starbucks" for Jaro-Winkler >= 0.88
@@ -373,7 +373,7 @@ mod tests {
             subcategory: "coffee_shops".to_string(),
             confidence: 0.95,
             source: MerchantSource::SeedData,
-            last_seen: Utc::now(),
+            last_seen: Timestamp::now(),
         });
         reg.add_merchant(MerchantEntry {
             canonical_name: "T-Mobile".to_string(),
@@ -382,7 +382,7 @@ mod tests {
             subcategory: "phone".to_string(),
             confidence: 0.95,
             source: MerchantSource::SeedData,
-            last_seen: Utc::now(),
+            last_seen: Timestamp::now(),
         });
 
         // Realistic bank descriptions -- merchant name embedded in longer string
@@ -416,7 +416,7 @@ mod tests {
             subcategory: "ach_transfer".to_string(),
             confidence: 0.40,
             source: MerchantSource::SeedData,
-            last_seen: Utc::now(),
+            last_seen: Timestamp::now(),
         });
         // Real payee — normal confidence
         reg.add_merchant(MerchantEntry {
@@ -426,7 +426,7 @@ mod tests {
             subcategory: "auto_insurance".to_string(),
             confidence: 0.95,
             source: MerchantSource::SeedData,
-            last_seen: Utc::now(),
+            last_seen: Timestamp::now(),
         });
 
         let result = reg.lookup("External Withdrawal - STATE FARM RO 27  - SFPP", None);

@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -18,7 +18,8 @@ pub struct Account {
     pub is_primary_income: bool,
     pub is_archived: bool,
     pub notes: Option<String>,
-    pub created_at: DateTime<Utc>,
+    #[sqlx(try_from = "jiff_sqlx::Timestamp")]
+    pub created_at: Timestamp,
     /// Per-account user-set sign-convention override. When non-NULL,
     /// takes precedence over institution YAML rules and autodetection
     /// in the SignNormalizer chain. Set via the "Flip this account"

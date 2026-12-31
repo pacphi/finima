@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use sqlx::{FromRow, PgPool};
 use uuid::Uuid;
 
@@ -29,7 +29,8 @@ pub struct EmbeddingIndexRow {
     pub subcategory: String,
     pub confidence: f64,
     pub source_tier: String,
-    pub created_at: DateTime<Utc>,
+    #[sqlx(try_from = "jiff_sqlx::Timestamp")]
+    pub created_at: Timestamp,
 }
 
 /// Repository for the embedding_index table (Tier 2 ruvector persistence).

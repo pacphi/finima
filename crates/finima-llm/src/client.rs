@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -10,7 +10,7 @@ use crate::error::LlmError;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TransactionInput {
     pub id: Uuid,
-    pub date: NaiveDate,
+    pub date: Date,
     pub amount: Decimal,
     pub description: String,
 }
@@ -47,7 +47,7 @@ pub struct CategorizationResult {
 /// A transaction summary used in recurring group candidates.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecurringTransactionSummary {
-    pub date: NaiveDate,
+    pub date: Date,
     pub amount: Decimal,
     pub description: String,
 }

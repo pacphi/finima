@@ -1,4 +1,5 @@
-use chrono::{DateTime, NaiveDate, Utc};
+use jiff::civil::Date;
+use jiff::Timestamp;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -9,7 +10,8 @@ use crate::types::TransactionDirection;
 pub struct Transaction {
     pub id: Uuid,
     pub account_id: Uuid,
-    pub date: NaiveDate,
+    #[sqlx(try_from = "jiff_sqlx::Date")]
+    pub date: Date,
     pub amount: Decimal,
     pub description: String,
     pub original_description: String,
@@ -23,7 +25,8 @@ pub struct Transaction {
     pub llm_confidence: Option<f64>,
     pub user_overridden: bool,
     pub dedup_hash: String,
-    pub created_at: DateTime<Utc>,
+    #[sqlx(try_from = "jiff_sqlx::Timestamp")]
+    pub created_at: Timestamp,
     /// Canonical direction relative to the account (set by SignNormalizer at import time).
     /// `None` means a legacy row that has not yet been normalized; downstream queries
     /// (Sankey, reports) should treat NULL as "unknown — exclude" until backfilled.

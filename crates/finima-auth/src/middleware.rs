@@ -175,7 +175,7 @@ mod tests {
     async fn expired_token_returns_401() {
         // Create an expired token manually
         use jsonwebtoken::{encode, EncodingKey, Header};
-        let now = chrono::Utc::now().timestamp() as usize;
+        let now = jiff::Timestamp::now().as_second() as usize;
         let claims = jwt::Claims {
             sub: Uuid::new_v4().to_string(),
             email: "expired@example.com".to_string(),

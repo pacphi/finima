@@ -94,7 +94,7 @@ pub async fn list_feed(
                 title: raw.title.clone(),
                 url: raw.url.clone(),
                 source: raw.source_name.clone(),
-                date: raw.published_at.map(|d| d.to_rfc3339()),
+                date: raw.published_at.map(|d| d.to_string()),
                 summary,
                 relevance_score: score,
                 topics: raw.topics.clone(),

@@ -1,4 +1,5 @@
-use chrono::{DateTime, NaiveDate, Utc};
+use jiff::civil::Date;
+use jiff::Timestamp;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -15,9 +16,11 @@ pub struct AccountFlow {
     pub target_transaction_id: Option<Uuid>,
     pub amount: Decimal,
     #[serde(rename = "date")]
-    pub flow_date: NaiveDate,
+    #[sqlx(try_from = "jiff_sqlx::Date")]
+    pub flow_date: Date,
     pub is_auto_detected: bool,
     pub is_confirmed: bool,
     pub flow_group_id: Option<Uuid>,
-    pub created_at: DateTime<Utc>,
+    #[sqlx(try_from = "jiff_sqlx::Timestamp")]
+    pub created_at: Timestamp,
 }

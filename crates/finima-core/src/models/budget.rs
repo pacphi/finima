@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -10,5 +10,6 @@ pub struct Budget {
     pub category: String,
     pub monthly_limit: Decimal,
     pub rollover: bool,
-    pub month: NaiveDate,
+    #[sqlx(try_from = "jiff_sqlx::Date")]
+    pub month: Date,
 }

@@ -2,7 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
+use jiff::Span;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
@@ -16,7 +17,7 @@ use crate::recurring::TransactionForAnalysis;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MonthlyCashFlow {
     /// First day of the month (e.g. 2025-03-01).
-    pub month: NaiveDate,
+    pub month: Date,
     pub income: Decimal,
     pub expenses: Decimal,
     pub net: Decimal,
@@ -39,25 +40,14 @@ pub fn compute_monthly_cashflow(
         let now = transactions.iter().map(|t| t.date).max();
         now.and_then(|d| {
             // Go back `months` months from the latest transaction.
-            let target_month = if d.month() as i32 - months as i32 > 0 {
-                d.month() - months as u32
-            } else {
-                0
-            };
-            if target_month > 0 {
-                NaiveDate::from_ymd_opt(d.year(), target_month, 1)
-            } else {
-                let years_back = ((months as i32 - d.month() as i32) / 12) + 1;
-                let remaining = months as i32 - d.month() as i32 - (years_back - 1) * 12;
-                let m = 12 - remaining as u32;
-                NaiveDate::from_ymd_opt(d.year() - years_back, m, 1)
-            }
+            let span = Span::new().try_months(i64::try_from(months).ok()?).ok()?;
+            d.first_of_month().checked_sub(span).ok()
         })
     } else {
         None
     };
 
-    let mut monthly: BTreeMap<(i32, u32), (Decimal, Decimal)> = BTreeMap::new();
+    let mut monthly: BTreeMap<Date, (Decimal, Decimal)> = BTreeMap::new();
 
     for txn in transactions {
         if let Some(c) = cutoff {
@@ -65,7 +55,7 @@ pub fn compute_monthly_cashflow(
                 continue;
             }
         }
-        let key = (txn.date.year(), txn.date.month());
+        let key = txn.date.first_of_month();
         let entry = monthly.entry(key).or_default();
         if txn.amount > Decimal::ZERO {
             entry.0 += txn.amount; // income
@@ -76,14 +66,11 @@ pub fn compute_monthly_cashflow(
 
     monthly
         .into_iter()
-        .map(|((year, month), (income, expenses))| {
-            let date = NaiveDate::from_ymd_opt(year, month, 1).unwrap();
-            MonthlyCashFlow {
-                month: date,
-                income,
-                expenses,
-                net: income - expenses,
-            }
+        .map(|(month, (income, expenses))| MonthlyCashFlow {
+            month,
+            income,
+            expenses,
+            net: income - expenses,
         })
         .collect()
 }
@@ -95,14 +82,13 @@ pub fn compute_monthly_cashflow(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
     use rust_decimal_macros::dec;
     use uuid::Uuid;
 
     fn txn(date: &str, amount: Decimal) -> TransactionForAnalysis {
         TransactionForAnalysis {
             id: Uuid::new_v4(),
-            date: NaiveDate::parse_from_str(date, "%Y-%m-%d").unwrap(),
+            date: date.parse().unwrap(),
             amount,
             description: "test".into(),
             merchant_name: None,

@@ -311,7 +311,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "rejected": report.rejected,
                 "elapsed_ms": report.elapsed.as_millis() as u64,
             },
-            "timestamp": chrono::Utc::now().to_rfc3339(),
+            "timestamp": jiff::Timestamp::now().to_string(),
         });
 
         if let Err(e) = portfolio_repo

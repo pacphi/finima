@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, Utc};
 use feed_rs::parser;
+use jiff::Timestamp;
 use reqwest::Url;
 use tracing::{error, info};
 
@@ -77,7 +77,8 @@ impl FeedFetcher {
                     .map(|l| l.href.clone())
                     .unwrap_or_default();
 
-                let published_at: Option<DateTime<Utc>> = entry.published.or(entry.updated);
+                let published_at: Option<Timestamp> =
+                    entry.published.or(entry.updated).map(|d| d.timestamp());
 
                 // Extract content snippet: first 500 chars of the body or summary.
                 let raw_content = entry
@@ -204,7 +205,8 @@ pub fn parse_feed_bytes(
                 .map(|l| l.href.clone())
                 .unwrap_or_default();
 
-            let published_at: Option<DateTime<Utc>> = entry.published.or(entry.updated);
+            let published_at: Option<Timestamp> =
+                entry.published.or(entry.updated).map(|d| d.timestamp());
 
             let raw_content = entry
                 .content

@@ -104,13 +104,12 @@ pub fn normalize_batch(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
     use finima_core::services::sign_normalizer::{SignConvention, SignConventions};
     use rust_decimal::Decimal;
 
     fn raw(category: Option<&str>, description: &str, amount_units: i64) -> RawTransaction {
         RawTransaction {
-            date: NaiveDate::from_ymd_opt(2026, 3, 14).unwrap(),
+            date: jiff::civil::date(2026, 3, 14),
             amount: Decimal::new(amount_units, 0),
             description: description.to_string(),
             original_description: description.to_string(),

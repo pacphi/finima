@@ -1,4 +1,6 @@
-use chrono::{Datelike, NaiveDate, Utc};
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
 use uuid::Uuid;
 
 use finima_analysis::TransactionForAnalysis;
@@ -57,7 +59,7 @@ pub fn to_analysis(rows: &[TransactionForAnalysisRow]) -> Vec<TransactionForAnal
 
 /// Parse a month string (YYYY-MM) into the first day of that month.
 /// Falls back to the current month if not provided.
-pub fn parse_month(month_str: &Option<String>) -> Result<NaiveDate, AppError> {
+pub fn parse_month(month_str: &Option<String>) -> Result<Date, AppError> {
     match month_str {
         Some(s) => {
             let parts: Vec<&str> = s.split('-').collect();
@@ -66,18 +68,18 @@ pub fn parse_month(month_str: &Option<String>) -> Result<NaiveDate, AppError> {
                     "month must be in YYYY-MM format".to_string(),
                 ));
             }
-            let year: i32 = parts[0]
+            let year: i16 = parts[0]
                 .parse()
                 .map_err(|_| AppError::BadRequest("Invalid year".to_string()))?;
-            let month: u32 = parts[1]
+            let month: i8 = parts[1]
                 .parse()
                 .map_err(|_| AppError::BadRequest("Invalid month".to_string()))?;
-            NaiveDate::from_ymd_opt(year, month, 1)
-                .ok_or_else(|| AppError::BadRequest("Invalid month date".to_string()))
+            Date::new(year, month, 1)
+                .map_err(|_| AppError::BadRequest("Invalid month date".to_string()))
         }
         None => {
-            let today = Utc::now().date_naive();
-            Ok(NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap())
+            let today = TimeZone::UTC.to_datetime(Timestamp::now()).date();
+            Ok(today.first_of_month())
         }
     }
 }

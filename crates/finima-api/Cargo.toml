@@ -25,7 +25,8 @@ config = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 tracing-appender = { workspace = true }
-chrono = { workspace = true }
+jiff = { workspace = true }
+jiff-sqlx = { workspace = true }
 uuid = { workspace = true }
 rust_decimal = { workspace = true }
 tower = "0.5"
@@ -81,7 +82,7 @@ tower = { version = "0.5", features = ["util"] }
 http = "1"
 http-body-util = "0.1"
 serde_json = { workspace = true }
-chrono = { workspace = true }
+jiff = { workspace = true }
 uuid = { workspace = true }
 tokio = { workspace = true }
 sqlx = { workspace = true }

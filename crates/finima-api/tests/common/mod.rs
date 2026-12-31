@@ -318,7 +318,7 @@ pub fn refresh_token_for(user_id: Uuid) -> String {
 /// Generate an expired JWT token for testing rejection.
 pub fn expired_token() -> String {
     use jsonwebtoken::{encode, EncodingKey, Header};
-    let now = chrono::Utc::now().timestamp() as usize;
+    let now = jiff::Timestamp::now().as_second() as usize;
     let claims = jwt::Claims {
         sub: Uuid::new_v4().to_string(),
         email: "expired@test.local".to_string(),
