@@ -1,4 +1,5 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -21,7 +22,7 @@ impl PgMagicLinkRepo {
         &self,
         email: &str,
         token_hash: &str,
-        expires_at: DateTime<Utc>,
+        expires_at: Timestamp,
     ) -> Result<MagicLink, AppError> {
         let link = sqlx::query_as::<_, MagicLink>(
             r#"
@@ -33,7 +34,7 @@ impl PgMagicLinkRepo {
         .bind(Uuid::new_v4())
         .bind(email)
         .bind(token_hash)
-        .bind(expires_at)
+        .bind(expires_at.to_sqlx())
         .fetch_one(&self.pool)
         .await?;
 

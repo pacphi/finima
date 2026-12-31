@@ -101,12 +101,12 @@ async fn health_check(
     let llm_cfg = &state.config().llm;
     let llm_provider = &llm_cfg.provider;
     let llm_model = match llm_provider.as_str() {
-        "ollama" => &llm_cfg.ollama.model,
-        _ => &llm_cfg.candle.model_id,
+        "ollama" => llm_cfg.ollama.model.as_str(),
+        _ => "",
     };
     let llm_endpoint = match llm_provider.as_str() {
         "ollama" => llm_cfg.ollama.url.as_str(),
-        _ => "in-process",
+        _ => "",
     };
 
     match sqlx::query_scalar::<_, i32>("SELECT 1")

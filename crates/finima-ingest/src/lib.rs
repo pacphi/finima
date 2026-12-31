@@ -11,7 +11,7 @@ pub mod preview;
 pub mod qif;
 pub mod xlsx;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -55,7 +55,7 @@ pub type Result<T> = std::result::Result<T, IngestError>;
 /// A parsed row from a file before it becomes a persisted Transaction.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RawTransaction {
-    pub date: NaiveDate,
+    pub date: Date,
     pub amount: Decimal,
     pub description: String,
     pub original_description: String,

@@ -49,7 +49,7 @@ async fn request_magic_link_creates_record_in_db() {
 
     // Generate a magic link token and store its hash
     let (_raw_token, token_hash) = finima_auth::generate_token();
-    let expires_at = chrono::Utc::now() + chrono::Duration::minutes(5);
+    let expires_at = jiff::Timestamp::now() + jiff::SignedDuration::from_mins(5);
     state
         .magic_link_repo()
         .create_magic_link(email, &token_hash, expires_at)
@@ -81,7 +81,7 @@ async fn verify_magic_link_creates_user_and_issues_tokens() {
 
     // Create a magic link
     let (raw_token, token_hash) = finima_auth::generate_token();
-    let expires_at = chrono::Utc::now() + chrono::Duration::minutes(5);
+    let expires_at = jiff::Timestamp::now() + jiff::SignedDuration::from_mins(5);
     let link = state
         .magic_link_repo()
         .create_magic_link(email, &token_hash, expires_at)
@@ -100,7 +100,7 @@ async fn verify_magic_link_creates_user_and_issues_tokens() {
         .unwrap()
         .expect("Link should exist");
     assert_eq!(found.email, email);
-    assert!(found.expires_at > chrono::Utc::now());
+    assert!(found.expires_at > jiff::Timestamp::now());
     assert!(found.used_at.is_none());
 
     // Find or create the user
@@ -153,7 +153,7 @@ async fn verify_expired_magic_link_is_rejected() {
     let (_, token_hash) = finima_auth::generate_token();
 
     // Create a link that expired 1 hour ago
-    let expires_at = chrono::Utc::now() - chrono::Duration::hours(1);
+    let expires_at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(1);
     state
         .magic_link_repo()
         .create_magic_link(email, &token_hash, expires_at)
@@ -169,7 +169,7 @@ async fn verify_expired_magic_link_is_rejected() {
 
     // The verify handler would reject this because expires_at < now
     assert!(
-        found.expires_at < chrono::Utc::now(),
+        found.expires_at < jiff::Timestamp::now(),
         "Link should be expired"
     );
 }
@@ -182,7 +182,7 @@ async fn verify_used_magic_link_is_rejected() {
     let email = "usedlink@finima.local";
     let (_, token_hash) = finima_auth::generate_token();
 
-    let expires_at = chrono::Utc::now() + chrono::Duration::minutes(5);
+    let expires_at = jiff::Timestamp::now() + jiff::SignedDuration::from_mins(5);
     let link = state
         .magic_link_repo()
         .create_magic_link(email, &token_hash, expires_at)

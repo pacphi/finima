@@ -8,7 +8,7 @@ pub mod fetcher;
 pub mod relevance;
 pub mod summarizer;
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// A configured RSS/Atom feed source.
@@ -26,7 +26,7 @@ pub struct RawArticle {
     pub title: String,
     pub url: String,
     pub source_name: String,
-    pub published_at: Option<DateTime<Utc>>,
+    pub published_at: Option<Timestamp>,
     pub content_snippet: String,
     pub topics: Vec<String>,
 }

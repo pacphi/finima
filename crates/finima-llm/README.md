@@ -4,7 +4,7 @@ Ollama LLM client for transaction categorization, recurring payment enrichment, 
 
 ## Purpose
 
-This crate provides a trait-based abstraction over LLM backends (Candle and Ollama) for AI-powered features: batch transaction categorization with tool-call parsing, recurring payment enrichment (merchant identification, subscription detection), and free-form financial insight generation. When the provider is set to `none`, no LLM is loaded and categorization relies on Tiers 0-2 (merchant lookup, pattern engine, semantic search).
+This crate provides a trait-based abstraction over LLM backends (Ollama today) for AI-powered features: batch transaction categorization with tool-call parsing, recurring payment enrichment (merchant identification, subscription detection), and free-form financial insight generation. When the provider is set to `none`, no LLM is loaded and categorization relies on Tiers 0-2 (merchant lookup, pattern engine, semantic search).
 
 ## Key Types / Modules
 

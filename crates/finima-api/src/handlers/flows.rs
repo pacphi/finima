@@ -3,7 +3,6 @@ use std::collections::HashMap;
 use axum::extract::{Path, Query, State};
 use axum::response::IntoResponse;
 use axum::Json;
-use chrono::Datelike;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -149,7 +148,7 @@ pub struct FlowDetailResponse {
     pub target_description: Option<String>,
     pub amount: Decimal,
     #[serde(rename = "date")]
-    pub flow_date: chrono::NaiveDate,
+    pub flow_date: jiff::civil::Date,
     pub is_auto_detected: bool,
     pub is_confirmed: bool,
 }
@@ -1186,8 +1185,8 @@ pub async fn detect_flows_handler(
     // Fetch transactions for the month with a 2-day buffer on each side
     // for matching transfer pairs across the boundary. `end` is exclusive,
     // so `next_month_start + 2` keeps 2 days of the next month in scope.
-    let start = month - chrono::Duration::days(2);
-    let end = next_month_start(month) + chrono::Duration::days(2);
+    let start = month.saturating_sub(jiff::Span::new().days(2));
+    let end = next_month_start(month).saturating_add(jiff::Span::new().days(2));
 
     let txn_rows = state
         .transaction_repo()
@@ -1231,7 +1230,7 @@ pub async fn detect_flows_handler(
     // Also scan ALL outflows from primary accounts for transfer-like descriptions,
     // even those the heuristic matcher missed (no matching inflow). This catches
     // credit card payments where the card side doesn't show a corresponding inflow.
-    let mut extra_candidates: Vec<(Uuid, Uuid, Uuid, Decimal, chrono::NaiveDate)> = Vec::new();
+    let mut extra_candidates: Vec<(Uuid, Uuid, Uuid, Decimal, jiff::civil::Date)> = Vec::new();
     let heuristic_source_txns: std::collections::HashSet<Uuid> =
         candidates.iter().map(|c| c.source_transaction_id).collect();
 

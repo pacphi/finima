@@ -113,7 +113,7 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{post, put};
 use axum::{Json, Router};
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -198,7 +198,7 @@ struct CategorizeWithVectorRequest {
     transaction_id: Uuid,
     description: String,
     amount: Decimal,
-    date: NaiveDate,
+    date: Date,
     #[serde(default)]
     mcc: Option<u16>,
     /// Mirrors the production request shape. Under the `sona` feature,
@@ -533,7 +533,11 @@ async fn bootstrap_semantic_persists_embedding_index_rows_matching_seed_count() 
         )
         .bind(Uuid::new_v4())
         .bind(account_id)
-        .bind(NaiveDate::from_ymd_opt(2026, 1, 1 + i as u32).unwrap())
+        .bind(jiff_sqlx::Date::from(jiff::civil::date(
+            2026,
+            1,
+            1 + i as i8,
+        )))
         .bind(Decimal::new(-1000 - i as i64, 2))
         .bind(*desc)
         .bind(*cat)
@@ -834,7 +838,7 @@ async fn confirm_flow_pattern_resolves_via_vector_matcher() {
             source_transaction_id: Some(source_txn_id),
             target_transaction_id: Some(target_txn_id),
             amount: Decimal::new(65000, 2),
-            flow_date: NaiveDate::from_ymd_opt(2026, 1, 10).unwrap(),
+            flow_date: jiff::civil::date(2026, 1, 10),
             is_auto_detected: true,
         })
         .await
@@ -927,7 +931,7 @@ async fn confirm_flow_pattern_resolves_via_vector_matcher() {
         source_transaction_id: source_txn_id,
         target_transaction_id: None,
         amount: Decimal::new(65000, 2),
-        flow_date: NaiveDate::from_ymd_opt(2026, 2, 10).unwrap(),
+        flow_date: jiff::civil::date(2026, 2, 10),
         is_transfer_like: true,
     }];
     let descriptions = vec![description.to_string()];

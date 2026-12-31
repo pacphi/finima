@@ -21,8 +21,8 @@ use crate::ws::WsMessage;
 pub struct ListTransactionsQuery {
     pub account_id: Option<Uuid>,
     pub portfolio_id: Option<Uuid>,
-    pub date_from: Option<chrono::NaiveDate>,
-    pub date_to: Option<chrono::NaiveDate>,
+    pub date_from: Option<jiff::civil::Date>,
+    pub date_to: Option<jiff::civil::Date>,
     pub category: Option<String>,
     pub amount_min: Option<rust_decimal::Decimal>,
     pub amount_max: Option<rust_decimal::Decimal>,

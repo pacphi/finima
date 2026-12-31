@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -10,7 +10,7 @@ use crate::error::LlmError;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TransactionInput {
     pub id: Uuid,
-    pub date: NaiveDate,
+    pub date: Date,
     pub amount: Decimal,
     pub description: String,
 }
@@ -47,7 +47,7 @@ pub struct CategorizationResult {
 /// A transaction summary used in recurring group candidates.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecurringTransactionSummary {
-    pub date: NaiveDate,
+    pub date: Date,
     pub amount: Decimal,
     pub description: String,
 }
@@ -77,8 +77,7 @@ pub struct RecurringEnrichment {
 #[allow(clippy::double_must_use)]
 pub trait LlmClient: Send + Sync {
     /// Warm up the backend so the first real request doesn't pay cold-start
-    /// latency. For Ollama this loads the model into GPU memory; for Candle
-    /// the model is already loaded in-process so this is a no-op.
+    /// latency. For Ollama this loads the model into GPU memory.
     async fn warmup(&self) -> Result<(), LlmError> {
         Ok(()) // Default no-op; providers override if needed.
     }

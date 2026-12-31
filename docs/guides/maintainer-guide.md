@@ -82,63 +82,14 @@ configured** -- the application runs with Tiers 0-2 (merchant lookup, pattern
 engine, and semantic search) which handle 80-95% of transactions. Uncategorized
 transactions can be manually categorized via the UI.
 
-The default configuration in `config/llm.yaml` is `provider: "none"`. Three LLM
-backends are available, selected by the `llm.provider` field in `config/llm.yaml`
+The default configuration in `config/llm.yaml` is `provider: "none"`. Two settings
+are available, selected by the `llm.provider` field in `config/llm.yaml`
 (or the `APP__LLM__PROVIDER` environment variable):
 
 - `make start` -- runs without LLM (default, `LLM=none`)
 - `make start LLM=ollama` -- enables Ollama for AI categorization
-- `make start LLM=candle` -- enables Candle for AI categorization
 
-#### Option 1: Candle (in-process inference)
-
-The Candle backend uses [mistral.rs](https://github.com/EricLBuehler/mistral.rs)
-to run model inference directly inside the Finima process, removing the HTTP
-round-trip to Ollama. This is the default because it requires no sidecar
-container and the Makefile auto-detects your GPU.
-
-```sh
-make dev                 # auto-detects Metal (macOS) / CUDA (NVIDIA) / CPU
-make dev-candle          # explicit alias, same behavior
-make dev LLM=candle-metal   # force Metal
-make dev LLM=candle-cuda    # force CUDA
-make dev LLM=candle         # force CPU-only
-```
-
-When using Candle, `make docker-infra` starts only PostgreSQL and MinIO (the
-Ollama container is skipped).
-
-On first startup the model downloads from HuggingFace Hub (~4-5 GB for the
-default Gemma 4 E4B at Q4_K_M quantization). To use a local GGUF file instead,
-set `llm.candle.model_path` to the file path.
-
-If you run `cargo` directly (without Make), pass the feature flag explicitly:
-
-```sh
-cargo run -p finima-api --features candle,metal
-```
-
-Configuration keys (YAML path / env var):
-
-| YAML key                    | Env var                            | Default                 |
-| --------------------------- | ---------------------------------- | ----------------------- |
-| `llm.candle.model_id`       | `APP__LLM__CANDLE__MODEL_ID`       | `google/gemma-4-E4B-it` |
-| `llm.candle.model_path`     | `APP__LLM__CANDLE__MODEL_PATH`     | (empty = use HF Hub)    |
-| `llm.candle.quantization`   | `APP__LLM__CANDLE__QUANTIZATION`   | `Q4_K_M`                |
-| `llm.candle.device`         | `APP__LLM__CANDLE__DEVICE`         | `auto`                  |
-| `llm.candle.context_length` | `APP__LLM__CANDLE__CONTEXT_LENGTH` | `8192`                  |
-| `llm.candle.threads`        | `APP__LLM__CANDLE__THREADS`        | `0` (auto-detect)       |
-
-Hardware requirements:
-
-- **Apple Silicon (M1/M2/M3/M4):** Use `--features metal`. 16 GB unified memory
-  is recommended.
-- **NVIDIA GPU:** Use `--features cuda`. Requires CUDA toolkit installed. 8 GB+
-  VRAM recommended.
-- **CPU only:** Works but is significantly slower. Adequate for light workloads
-  or testing.
-
-#### Option 2: Ollama (HTTP inference)
+#### Option 1: Ollama (HTTP inference)
 
 Ollama runs as a Docker container alongside PostgreSQL and MinIO.
 
@@ -168,15 +119,14 @@ Configuration keys (YAML path / env var):
 | `llm.ollama.url`   | `APP__LLM__OLLAMA__URL`   | `http://localhost:11434`   |
 | `llm.ollama.model` | `APP__LLM__OLLAMA__MODEL` | `gemma4:26b-a4b-it-q4_K_M` |
 
-#### Option 3: No LLM
+#### Option 2: No LLM
 
 ```sh
 make dev LLM=none         # compiles without any LLM feature
 make dev-no-llm           # explicit alias
 ```
 
-If neither the `candle` nor `ollama` feature is enabled at compile time, or if
-the provider is set to `"none"`, no LLM is loaded. In this mode:
+If the `ollama` feature is not enabled at compile time, or if the provider is set to `"none"`, no LLM is loaded. In this mode:
 
 - Tiers 0-2 (merchant lookup, pattern engine, semantic search) still categorize
   transactions normally, handling 80-95% of common transactions.
@@ -191,29 +141,17 @@ re-importing the file or using the on-demand categorization endpoint
 
 #### Feature flag summary
 
-The LLM backend is controlled by Cargo feature flags on both `finima-llm` and
-`finima-api`. The features cascade:
+The LLM backend is controlled by a Cargo feature flag on both `finima-llm` and
+`finima-api`:
 
-| Feature flag       | Activates          | Extra native deps                   |
-| ------------------ | ------------------ | ----------------------------------- |
-| `ollama` (default) | Ollama HTTP client | None (uses `reqwest`)               |
-| `candle`           | mistral.rs backend | `mistralrs`, `hf-hub`, `tokenizers` |
-| `metal`            | Candle + Metal GPU | Metal framework (macOS)             |
-| `cuda`             | Candle + CUDA GPU  | CUDA toolkit (Linux)                |
+| Feature flag | Activates          | Extra native deps     |
+| ------------ | ------------------ | --------------------- |
+| `ollama`     | Ollama HTTP client | None (uses `reqwest`) |
 
-The `finima-api` crate re-exports these as pass-through features. When you run
-`cargo run -p finima-api --features candle,metal`, the flag propagates to
-`finima-llm` automatically.
-
-#### Choosing a backend
-
-| Criterion        | Ollama                      | Candle                       |
-| ---------------- | --------------------------- | ---------------------------- |
-| Setup effort     | Low (Docker container)      | Medium (native compile)      |
-| Latency          | HTTP round-trip per request | In-process, lower latency    |
-| GPU support      | Managed by Ollama           | `--features metal` or `cuda` |
-| Model management | `make models LLM=ollama`    | `make models LLM=candle`     |
-| Production use   | Needs sidecar container     | Single binary, no sidecar    |
+An in-process engine (`candle`, built on mistral.rs) was removed; see
+[ADR-010](../ADRs/ADR-010-candle-mistralrs-inference-backend.md). The local
+Candle **embedder** is separate and still supported: see the
+[embedder guide](embedder.md).
 
 ### Maintainer Utilities (CLIs)
 
@@ -668,8 +606,8 @@ RUST_LOG=debug,tower_http=info cargo run --bin finima-api
 | `make ci`                    | Full CI pipeline locally                                                |
 | `make docker-infra`          | Start dev infrastructure (PostgreSQL + MinIO; Ollama when `LLM=ollama`) |
 | `make docker-infra-down`     | Stop dev infrastructure                                                 |
-| `make models`                | List downloaded models (set `LLM=candle` or `ollama`)                   |
-| `make download-model`        | Download the default model (set `LLM=candle` or `ollama`)               |
+| `make models`                | List downloaded models (set `LLM=ollama`)                               |
+| `make download-model`        | Download the default model (set `LLM=ollama`)                           |
 | `make docker-up`             | Start full production stack                                             |
 | `make docker-down`           | Stop production stack                                                   |
 | `make migrate`               | Run database migrations                                                 |

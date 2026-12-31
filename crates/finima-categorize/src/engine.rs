@@ -305,7 +305,7 @@ impl CascadeEngine {
 
 #[cfg(test)]
 mod tests {
-    use chrono::{NaiveDate, Utc};
+    use jiff::Timestamp;
     use rust_decimal::Decimal;
     use uuid::Uuid;
 
@@ -317,7 +317,7 @@ mod tests {
             id: Uuid::new_v4(),
             description: desc.to_string(),
             amount: Decimal::new(amount, 2),
-            date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+            date: jiff::civil::date(2026, 1, 15),
             mcc,
         }
     }
@@ -331,7 +331,7 @@ mod tests {
             subcategory: "coffee_shops".to_string(),
             confidence: 0.95,
             source: MerchantSource::SeedData,
-            last_seen: Utc::now(),
+            last_seen: Timestamp::now(),
         });
         registry.add_merchant(MerchantEntry {
             canonical_name: "Shell".to_string(),
@@ -340,7 +340,7 @@ mod tests {
             subcategory: "gas_fuel".to_string(),
             confidence: 0.95,
             source: MerchantSource::SeedData,
-            last_seen: Utc::now(),
+            last_seen: Timestamp::now(),
         });
 
         let pattern_engine = PatternEngine::with_defaults();
@@ -485,7 +485,7 @@ mod tests {
             subcategory: "personal_loan".to_string(),
             confidence: 0.95,
             source: MerchantSource::SeedData,
-            last_seen: Utc::now(),
+            last_seen: Timestamp::now(),
         });
         registry.add_merchant(MerchantEntry {
             canonical_name: "Insufficient Funds".to_string(),
@@ -494,7 +494,7 @@ mod tests {
             subcategory: "overdraft_fees".to_string(),
             confidence: 0.95,
             source: MerchantSource::SeedData,
-            last_seen: Utc::now(),
+            last_seen: Timestamp::now(),
         });
 
         let engine = CascadeEngine::new(registry, PatternEngine::with_defaults());
@@ -523,7 +523,7 @@ mod tests {
             subcategory: "rideshare_taxi".to_string(),
             confidence: 0.95,
             source: MerchantSource::SeedData,
-            last_seen: Utc::now(),
+            last_seen: Timestamp::now(),
         });
         let engine = CascadeEngine::new(registry, PatternEngine::with_defaults());
         let txns = vec![make_txn("TRANSFER NSF CORP", -500, None)];
@@ -549,7 +549,7 @@ mod tests {
             subcategory: "ach_transfer".to_string(),
             confidence: 0.40,
             source: MerchantSource::SeedData,
-            last_seen: Utc::now(),
+            last_seen: Timestamp::now(),
         });
         registry.add_merchant(MerchantEntry {
             canonical_name: "UI Benefit".to_string(),
@@ -562,7 +562,7 @@ mod tests {
             subcategory: "government_benefits".to_string(),
             confidence: 0.95,
             source: MerchantSource::SeedData,
-            last_seen: Utc::now(),
+            last_seen: Timestamp::now(),
         });
 
         let engine = CascadeEngine::new(registry, PatternEngine::with_defaults());

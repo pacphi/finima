@@ -1,6 +1,6 @@
 //! Net worth time series computation.
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -26,7 +26,7 @@ pub struct AccountSnapshot {
 /// A single point in the net worth time series.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NetWorthPoint {
-    pub date: NaiveDate,
+    pub date: Date,
     pub total: Decimal,
     pub assets: Decimal,
     pub liabilities: Decimal,
@@ -46,8 +46,8 @@ pub struct NetWorthPoint {
 pub fn compute_net_worth_series(
     accounts: &[AccountSnapshot],
     transactions: &[TransactionForAnalysis],
-    start: NaiveDate,
-    end: NaiveDate,
+    start: Date,
+    end: Date,
 ) -> Vec<NetWorthPoint> {
     // Build list of first-of-month dates in range.
     let mut dates = Vec::new();
@@ -114,7 +114,6 @@ pub fn compute_net_worth_series(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
     use rust_decimal_macros::dec;
 
     fn acct(id: u128, balance: Decimal, at: AccountType) -> AccountSnapshot {
@@ -129,7 +128,7 @@ mod tests {
     fn txn(acct_id: u128, date: &str, amount: Decimal) -> TransactionForAnalysis {
         TransactionForAnalysis {
             id: Uuid::new_v4(),
-            date: NaiveDate::parse_from_str(date, "%Y-%m-%d").unwrap(),
+            date: date.parse().unwrap(),
             amount,
             description: "test".into(),
             merchant_name: None,
@@ -148,8 +147,8 @@ mod tests {
         let result = compute_net_worth_series(
             &accounts,
             &txns,
-            NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            NaiveDate::from_ymd_opt(2025, 3, 1).unwrap(),
+            jiff::civil::date(2025, 1, 1),
+            jiff::civil::date(2025, 3, 1),
         );
         assert_eq!(result.len(), 3); // Jan, Feb, Mar
                                      // Jan 1: opening only (no txns before Jan 1)
@@ -172,8 +171,8 @@ mod tests {
         let result = compute_net_worth_series(
             &accounts,
             &[],
-            NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
+            jiff::civil::date(2025, 1, 1),
+            jiff::civil::date(2025, 1, 1),
         );
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].assets, dec!(5000));
@@ -193,8 +192,8 @@ mod tests {
         let result = compute_net_worth_series(
             &accounts,
             &[],
-            NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
+            jiff::civil::date(2025, 1, 1),
+            jiff::civil::date(2025, 1, 1),
         );
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].assets, dec!(1250));
@@ -213,8 +212,8 @@ mod tests {
         let result = compute_net_worth_series(
             &accounts,
             &txns,
-            NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            NaiveDate::from_ymd_opt(2025, 4, 1).unwrap(),
+            jiff::civil::date(2025, 1, 1),
+            jiff::civil::date(2025, 4, 1),
         );
         assert_eq!(result.len(), 4);
         assert_eq!(result[0].assets, dec!(1000)); // Jan 1
@@ -234,8 +233,8 @@ mod tests {
         let result = compute_net_worth_series(
             &accounts,
             &[],
-            NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
-            NaiveDate::from_ymd_opt(2025, 1, 1).unwrap(),
+            jiff::civil::date(2025, 1, 1),
+            jiff::civil::date(2025, 1, 1),
         );
         assert_eq!(result[0].total, dec!(0));
     }

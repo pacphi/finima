@@ -17,7 +17,7 @@ This crate fetches financial news from configured RSS and Atom feed sources, par
 
 ## Dependencies
 
-Depends on **finima-core** for `AccountType` (used in relevance scoring) and **finima-llm** for the `LlmClient` trait (used in summarization). Uses `feed-rs` for RSS/Atom parsing, `reqwest` for HTTP fetching, and `chrono` for date handling.
+Depends on **finima-core** for `AccountType` (used in relevance scoring) and **finima-llm** for the `LlmClient` trait (used in summarization). Uses `feed-rs` for RSS/Atom parsing, `reqwest` for HTTP fetching, and `jiff` for date handling.
 
 ## Developer Top-of-Mind
 

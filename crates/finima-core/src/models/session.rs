@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -7,5 +7,6 @@ pub struct Session {
     pub id: Uuid,
     pub user_id: Uuid,
     pub token_hash: String,
-    pub expires_at: DateTime<Utc>,
+    #[sqlx(try_from = "jiff_sqlx::Timestamp")]
+    pub expires_at: Timestamp,
 }

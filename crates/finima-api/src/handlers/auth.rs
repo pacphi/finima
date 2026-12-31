@@ -71,7 +71,7 @@ pub async fn request_magic_link(
     let (raw_token, token_hash) = magic_link::generate_token();
 
     let expiry_minutes = state.config().auth.magic_link_expiry_minutes as i64;
-    let expires_at = chrono::Utc::now() + chrono::Duration::minutes(expiry_minutes);
+    let expires_at = jiff::Timestamp::now() + jiff::SignedDuration::from_mins(expiry_minutes);
 
     state
         .magic_link_repo()
@@ -114,7 +114,7 @@ pub async fn verify_magic_link(
         .ok_or(AppError::Unauthorized)?;
 
     // Validate not expired
-    if link.expires_at < chrono::Utc::now() {
+    if link.expires_at < jiff::Timestamp::now() {
         return Err(AppError::Unauthorized);
     }
 
@@ -149,7 +149,7 @@ pub async fn verify_magic_link(
 
     // Create a server-side session bound to the refresh token hash
     let refresh_hash = magic_link::hash_token(&refresh_token);
-    let session_expires_at = chrono::Utc::now() + chrono::Duration::days(7);
+    let session_expires_at = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 7);
     state
         .session_repo()
         .create_session(user.id, &refresh_hash, session_expires_at)
@@ -190,7 +190,7 @@ pub async fn refresh_token(
         .ok_or(AppError::Unauthorized)?;
 
     // Reject expired sessions
-    if session.expires_at < chrono::Utc::now() {
+    if session.expires_at < jiff::Timestamp::now() {
         // Clean up the stale record
         let _ = state.session_repo().delete_session(session.id).await;
         return Err(AppError::Unauthorized);
@@ -212,7 +212,7 @@ pub async fn refresh_token(
 
     // Create a new session for the rotated refresh token
     let new_refresh_hash = magic_link::hash_token(&new_refresh_token);
-    let session_expires_at = chrono::Utc::now() + chrono::Duration::days(7);
+    let session_expires_at = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 7);
     state
         .session_repo()
         .create_session(user.id, &new_refresh_hash, session_expires_at)

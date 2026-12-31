@@ -1,4 +1,5 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -25,7 +26,7 @@ impl PgSessionRepo {
         &self,
         user_id: Uuid,
         refresh_token_hash: &str,
-        expires_at: DateTime<Utc>,
+        expires_at: Timestamp,
     ) -> Result<Session, AppError> {
         let session = sqlx::query_as::<_, Session>(
             r#"
@@ -37,7 +38,7 @@ impl PgSessionRepo {
         .bind(Uuid::new_v4())
         .bind(user_id)
         .bind(refresh_token_hash)
-        .bind(expires_at)
+        .bind(expires_at.to_sqlx())
         .fetch_one(&self.pool)
         .await?;
 

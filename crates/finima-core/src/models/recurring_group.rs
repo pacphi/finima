@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -14,6 +14,7 @@ pub struct RecurringGroup {
     pub frequency: Frequency,
     pub avg_amount: Decimal,
     pub is_confirmed: bool,
-    pub next_expected_date: Option<NaiveDate>,
+    #[sqlx(try_from = "crate::db_time::NullableDate")]
+    pub next_expected_date: Option<Date>,
     pub metadata: serde_json::Value,
 }

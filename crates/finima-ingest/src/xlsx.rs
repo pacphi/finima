@@ -1,7 +1,8 @@
 //! XLS/XLSX parser using the calamine crate.
 
 use calamine::{open_workbook_auto_from_rs, Data, Reader};
-use chrono::NaiveDate;
+use jiff::civil::Date;
+use jiff::Span;
 use rust_decimal::Decimal;
 use std::io::Cursor;
 use std::str::FromStr;
@@ -253,15 +254,11 @@ fn cell_to_string(cell: &Data) -> String {
         Data::Bool(b) => format!("{}", b),
         Data::Error(e) => format!("{:?}", e),
         Data::DateTime(dt) => {
-            if let Some(ndt) = dt.as_datetime() {
-                let d = ndt.date();
-                if ndt.time() == chrono::NaiveTime::MIN {
-                    d.format("%Y-%m-%d").to_string()
-                } else {
-                    ndt.format("%Y-%m-%d %H:%M:%S").to_string()
-                }
+            let (year, month, day, hour, min, sec, _) = dt.to_ymd_hms_milli();
+            if (hour, min, sec) == (0, 0, 0) {
+                format!("{year:04}-{month:02}-{day:02}")
             } else {
-                format!("{}", dt.as_f64())
+                format!("{year:04}-{month:02}-{day:02} {hour:02}:{min:02}:{sec:02}")
             }
         }
         Data::DateTimeIso(s) => s.clone(),
@@ -269,10 +266,14 @@ fn cell_to_string(cell: &Data) -> String {
     }
 }
 
-/// Parse a cell value as a NaiveDate. Handles Excel serial date numbers and strings.
-fn parse_cell_date(cell: &Data) -> std::result::Result<NaiveDate, ()> {
+/// Parse a cell value as a Date. Handles Excel serial date numbers and strings.
+fn parse_cell_date(cell: &Data) -> std::result::Result<Date, ()> {
     match cell {
-        Data::DateTime(dt) => dt.as_datetime().map(|ndt| ndt.date()).ok_or(()),
+        Data::DateTime(dt) => {
+            let (year, month, day, ..) = dt.to_ymd_hms_milli();
+            let year = i16::try_from(year).map_err(|_| ())?;
+            Date::new(year, month as i8, day as i8).map_err(|_| ())
+        }
         Data::Float(f) => {
             // Excel serial date number: days since 1899-12-30
             excel_serial_to_date(*f as i64)
@@ -299,26 +300,24 @@ fn parse_cell_amount(cell: &Data) -> std::result::Result<Decimal, ()> {
     }
 }
 
-/// Convert Excel serial date number to NaiveDate.
+/// Convert Excel serial date number to Date.
 /// Excel epoch: 1899-12-30 (with the Lotus 1-2-3 Feb 29 1900 bug).
-fn excel_serial_to_date(serial: i64) -> std::result::Result<NaiveDate, ()> {
+fn excel_serial_to_date(serial: i64) -> std::result::Result<Date, ()> {
     if serial < 1 {
         return Err(());
     }
-    // Match calamine's ExcelDateTime::as_datetime behavior:
     // Epoch is 1899-12-30. For serial < 60, add 1 (because serial 1 = Jan 1, 1900).
     // For serial >= 60, use as-is (the phantom Feb 29, 1900 from Lotus bug is absorbed).
-    let epoch = NaiveDate::from_ymd_opt(1899, 12, 30).unwrap();
+    let epoch = jiff::civil::date(1899, 12, 30);
     let days = if serial >= 60 { serial } else { serial + 1 };
-    epoch
-        .checked_add_signed(chrono::Duration::days(days))
-        .ok_or(())
+    let span = Span::new().try_days(days).map_err(|_| ())?;
+    epoch.checked_add(span).map_err(|_| ())
 }
 
-fn parse_date_string(s: &str) -> std::result::Result<NaiveDate, ()> {
+fn parse_date_string(s: &str) -> std::result::Result<Date, ()> {
     let formats = ["%Y-%m-%d", "%m/%d/%Y", "%m/%d/%y", "%d/%m/%Y", "%m-%d-%Y"];
     for fmt in &formats {
-        if let Ok(d) = NaiveDate::parse_from_str(s.trim(), fmt) {
+        if let Ok(d) = Date::strptime(fmt, s.trim()) {
             return Ok(d);
         }
     }
@@ -333,14 +332,33 @@ mod tests {
     fn excel_serial_date_conversion() {
         // Jan 1, 2024 = serial 45292 (>= 60, so days = 45292 from epoch 1899-12-30)
         let d = excel_serial_to_date(45292).unwrap();
-        assert_eq!(d, NaiveDate::from_ymd_opt(2024, 1, 1).unwrap());
+        assert_eq!(d, jiff::civil::date(2024, 1, 1));
+    }
+
+    #[test]
+    fn excel_serial_date_out_of_range_is_an_error() {
+        assert!(excel_serial_to_date(0).is_err());
+        assert!(excel_serial_to_date(3_000_000).is_err()); // past year 9999
+        assert!(excel_serial_to_date(i64::MAX).is_err());
+    }
+
+    #[test]
+    fn excel_date_cells() {
+        use calamine::{ExcelDateTime, ExcelDateTimeType};
+        let cell = |v| Data::DateTime(ExcelDateTime::new(v, ExcelDateTimeType::DateTime, false));
+        assert_eq!(cell_to_string(&cell(45292.0)), "2024-01-01");
+        assert_eq!(cell_to_string(&cell(45292.5)), "2024-01-01 12:00:00");
+        assert_eq!(
+            parse_cell_date(&cell(45292.5)),
+            Ok(jiff::civil::date(2024, 1, 1))
+        );
     }
 
     #[test]
     fn excel_serial_date_early() {
         // Serial 1 (< 60): days = 1 + 1 = 2 from epoch 1899-12-30 = 1900-01-01
         let d = excel_serial_to_date(1).unwrap();
-        assert_eq!(d, NaiveDate::from_ymd_opt(1900, 1, 1).unwrap());
+        assert_eq!(d, jiff::civil::date(1900, 1, 1));
     }
 
     #[test]

@@ -1,4 +1,5 @@
-use chrono::{DateTime, NaiveDate, Utc};
+use jiff::civil::Date;
+use jiff::Timestamp;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -64,8 +65,8 @@ pub struct MerchantEntry {
     pub subcategory: String,
     pub confidence: f64,
     pub source: MerchantSource,
-    #[serde(default = "Utc::now")]
-    pub last_seen: DateTime<Utc>,
+    #[serde(default = "Timestamp::now")]
+    pub last_seen: Timestamp,
 }
 
 /// How a merchant entry was created.
@@ -94,7 +95,7 @@ pub struct UncategorizedTransaction {
     pub id: Uuid,
     pub description: String,
     pub amount: Decimal,
-    pub date: NaiveDate,
+    pub date: Date,
     pub mcc: Option<u16>,
 }
 

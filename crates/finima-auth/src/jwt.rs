@@ -38,7 +38,7 @@ pub struct Claims {
 /// The token contains the user's ID and email in its claims and is signed
 /// with HMAC-SHA256 using the provided secret.
 pub fn encode_access_token(user_id: Uuid, email: &str, secret: &str) -> Result<String, AuthError> {
-    let now = chrono::Utc::now().timestamp() as usize;
+    let now = jiff::Timestamp::now().as_second() as usize;
     let claims = Claims {
         sub: user_id.to_string(),
         email: email.to_string(),
@@ -59,7 +59,7 @@ pub fn encode_access_token(user_id: Uuid, email: &str, secret: &str) -> Result<S
 /// Refresh tokens carry only the user ID (no email) since they are used
 /// solely to obtain new access tokens.
 pub fn encode_refresh_token(user_id: Uuid, secret: &str) -> Result<String, AuthError> {
-    let now = chrono::Utc::now().timestamp() as usize;
+    let now = jiff::Timestamp::now().as_second() as usize;
     let claims = Claims {
         sub: user_id.to_string(),
         email: String::new(),
@@ -131,7 +131,7 @@ mod tests {
         assert_eq!(claims.email, email);
         assert_eq!(claims.token_type, TokenType::Access);
         // iat should be recent (within last 5 seconds)
-        let now = chrono::Utc::now().timestamp() as usize;
+        let now = jiff::Timestamp::now().as_second() as usize;
         assert!(claims.iat <= now && claims.iat >= now - 5);
         // exp should be ~15 minutes from now
         assert!(claims.exp > now && claims.exp <= now + 15 * 60 + 5);
@@ -148,7 +148,7 @@ mod tests {
         assert!(claims.email.is_empty());
         assert_eq!(claims.token_type, TokenType::Refresh);
         // exp should be ~7 days from now
-        let now = chrono::Utc::now().timestamp() as usize;
+        let now = jiff::Timestamp::now().as_second() as usize;
         assert!(claims.exp > now + 6 * 24 * 60 * 60);
     }
 
@@ -180,7 +180,7 @@ mod tests {
     #[test]
     fn decode_expired_token_fails() {
         // Manually create a token that expired 1 hour ago
-        let now = chrono::Utc::now().timestamp() as usize;
+        let now = jiff::Timestamp::now().as_second() as usize;
         let claims = Claims {
             sub: Uuid::new_v4().to_string(),
             email: "expired@example.com".to_string(),

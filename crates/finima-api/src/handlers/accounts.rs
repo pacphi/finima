@@ -2,7 +2,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::Json;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx;
@@ -72,7 +72,7 @@ async fn build_account_detail(
     .unwrap_or(None)
     .unwrap_or(0);
 
-    let last_import_at = sqlx::query_scalar::<_, Option<DateTime<Utc>>>(
+    let last_import_at = sqlx::query_scalar::<_, Option<jiff_sqlx::Timestamp>>(
         r#"
         SELECT MAX(u.uploaded_at)
         FROM uploads u
@@ -82,7 +82,8 @@ async fn build_account_detail(
     .bind(id)
     .fetch_one(state.pool())
     .await
-    .unwrap_or(None);
+    .unwrap_or(None)
+    .map(|t| t.to_jiff());
 
     let effective_sign_convention = effective_convention_for(state, &account);
 
@@ -133,7 +134,7 @@ pub struct AccountDetailResponse {
     pub account: Account,
     pub computed_balance: Decimal,
     pub transaction_count: i64,
-    pub last_import_at: Option<DateTime<Utc>>,
+    pub last_import_at: Option<Timestamp>,
     /// The sign convention that would be used for a fresh import on
     /// this account *right now*, after running the full resolution
     /// chain (per-account override -> institution rule ->
@@ -204,7 +205,7 @@ pub async fn create_account(
         is_primary_income: false,
         is_archived: false,
         notes: body.notes,
-        created_at: chrono::Utc::now(),
+        created_at: jiff::Timestamp::now(),
         sign_convention_override: None,
     };
 
@@ -551,7 +552,7 @@ fn default_bucket() -> String {
 
 #[derive(Debug, Serialize)]
 pub struct BalanceHistoryPoint {
-    pub date: chrono::NaiveDate,
+    pub date: jiff::civil::Date,
     pub balance: Decimal,
 }
 
@@ -589,20 +590,18 @@ pub async fn balance_history(
     let bucket = match params.bucket.as_str() {
         "daily" | "weekly" | "monthly" | "yearly" => params.bucket.clone(),
         _ => {
-            let span: Option<(chrono::NaiveDate, chrono::NaiveDate)> = sqlx::query_as(
+            let span: Option<(jiff_sqlx::Date, jiff_sqlx::Date)> = sqlx::query_as(
                 "SELECT MIN(date), MAX(date) FROM transactions WHERE account_id = $1",
             )
             .bind(id)
             .fetch_optional(state.pool())
             .await?
-            .and_then(
-                |(lo, hi): (Option<chrono::NaiveDate>, Option<chrono::NaiveDate>)| lo.zip(hi),
-            );
+            .and_then(|(lo, hi): (Option<jiff_sqlx::Date>, Option<jiff_sqlx::Date>)| lo.zip(hi));
 
             match span {
                 None => "monthly".to_string(),
                 Some((lo, hi)) => {
-                    let days = (hi - lo).num_days();
+                    let days = (hi.to_jiff() - lo.to_jiff()).get_days();
                     if days <= 90 {
                         "daily".to_string()
                     } else if days <= 365 {
@@ -627,7 +626,7 @@ pub async fn balance_history(
         _ => unreachable!("bucket already normalized"),
     };
 
-    let rows: Vec<(chrono::NaiveDate, Decimal)> = sqlx::query_as(
+    let rows: Vec<(jiff_sqlx::Date, Decimal)> = sqlx::query_as(
         r#"
         WITH bucketed AS (
             SELECT date_trunc($1, date)::date AS bucket,
@@ -650,7 +649,10 @@ pub async fn balance_history(
 
     let points = rows
         .into_iter()
-        .map(|(date, balance)| BalanceHistoryPoint { date, balance })
+        .map(|(date, balance)| BalanceHistoryPoint {
+            date: date.to_jiff(),
+            balance,
+        })
         .collect();
 
     Ok(Json(BalanceHistoryResponse { bucket, points }))

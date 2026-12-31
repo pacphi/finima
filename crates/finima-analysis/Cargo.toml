@@ -5,18 +5,18 @@ edition = "2021"
 
 [dependencies]
 finima-core = { path = "../finima-core" }
-chrono = { workspace = true }
+jiff = { workspace = true }
 rust_decimal = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }
 thiserror = { workspace = true }
 uuid = { workspace = true }
-ruvector-core = { version = "2.1", default-features = false, features = ["hnsw", "simd", "memory-only"], optional = true }
+hnsw_rs = { version = "0.3.5", optional = true }
 ruvector-sona = { version = "0.2", default-features = false, features = ["serde-support"], optional = true }
 
 [features]
-sona = ["dep:ruvector-core", "dep:ruvector-sona"]
+sona = ["dep:hnsw_rs", "dep:ruvector-sona"]
 
 [dev-dependencies]
 rust_decimal_macros = "1"

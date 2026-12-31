@@ -1,7 +1,7 @@
 use axum::extract::{Path, Query, State};
 use axum::response::IntoResponse;
 use axum::Json;
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use uuid::Uuid;
@@ -27,7 +27,7 @@ pub struct PortfolioQuery {
 pub struct CreateSavingsGoalRequest {
     pub name: String,
     pub target_amount: Decimal,
-    pub target_date: Option<NaiveDate>,
+    pub target_date: Option<Date>,
     pub linked_account_id: Option<Uuid>,
     pub portfolio_id: Option<Uuid>,
 }
@@ -37,7 +37,7 @@ pub struct UpdateSavingsGoalRequest {
     pub name: Option<String>,
     pub target_amount: Option<Decimal>,
     pub current_amount: Option<Decimal>,
-    pub target_date: Option<NaiveDate>,
+    pub target_date: Option<Date>,
 }
 
 // ---------------------------------------------------------------------------

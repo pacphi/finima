@@ -25,7 +25,8 @@ config = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 tracing-appender = { workspace = true }
-chrono = { workspace = true }
+jiff = { workspace = true }
+jiff-sqlx = { workspace = true }
 uuid = { workspace = true }
 rust_decimal = { workspace = true }
 tower = "0.5"
@@ -61,9 +62,6 @@ name = "finima-generate-sample"
 path = "src/bin/generate_sample.rs"
 
 [features]
-candle = ["finima-llm/candle"]
-metal = ["candle", "finima-llm/metal"]
-cuda = ["candle", "finima-llm/cuda"]
 ollama = ["finima-llm/ollama"]
 # Enables the RuVector + SONA Tier 2 categorization backend (ADR-012).
 # Off by default in Phase 1; Phase 3 will decide rollout.
@@ -84,7 +82,7 @@ tower = { version = "0.5", features = ["util"] }
 http = "1"
 http-body-util = "0.1"
 serde_json = { workspace = true }
-chrono = { workspace = true }
+jiff = { workspace = true }
 uuid = { workspace = true }
 tokio = { workspace = true }
 sqlx = { workspace = true }

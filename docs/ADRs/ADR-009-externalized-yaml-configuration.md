@@ -69,15 +69,8 @@ resend:
   api_key: ''
 
 llm:
-  provider: 'candle' # "candle" | "ollama" | "none"
+  provider: 'ollama' # "ollama" | "none"
   model: 'auto' # "auto" | explicit model name
-  candle:
-    model_id: 'google/gemma-4-E4B-it'
-    model_path: ''
-    quantization: 'Q4_K_M'
-    device: 'auto'
-    context_length: 8192
-    threads: 0
   ollama:
     url: 'http://localhost:11434'
     model: 'gemma4:26b-a4b-it-q4_K_M'
