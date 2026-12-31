@@ -100,7 +100,7 @@ mod ruvector_backend {
     //!
     //! Contract: **bring-your-own vectors.** Callers supply a precomputed
     //! unit-vector embedding of the transaction description; this matcher
-    //! stores it in a `VectorDB` HNSW index with metadata carrying the
+    //! stores it in an `hnsw_rs` index next to its
     //! `(source_account_id, target_account_id)` pair, and answers k-NN
     //! queries filtered to the same source account. The trait methods
     //! (`infer_target`, `store_pattern`, `record_dismissal`) are
@@ -115,10 +115,7 @@ mod ruvector_backend {
     //! `snapshot_sona_state` / `restore_sona_state`; LoRA weights do not
     //! (no import API in ruvector-sona 0.1.9).
 
-    use std::collections::HashMap;
-
-    use ruvector_core::types::{DbOptions, HnswConfig};
-    use ruvector_core::{DistanceMetric, SearchQuery, VectorDB, VectorEntry};
+    use hnsw_rs::prelude::{DistCosine, Hnsw};
     use ruvector_sona::engine::SonaEngineBuilder;
     use ruvector_sona::SonaEngine;
     use uuid::Uuid;
@@ -146,40 +143,42 @@ mod ruvector_backend {
 
     #[derive(Debug, thiserror::Error)]
     pub enum RuVectorPatternMatcherError {
-        #[error("ruvector VectorDB construction failed: {0}")]
-        VectorDb(String),
+        /// `hnsw_rs` exits the process above 256, so check before calling it.
+        #[error("hnsw_m must be between 2 and 256, got {0}")]
+        InvalidHnswM(usize),
     }
 
     pub struct RuVectorPatternMatcher {
-        db: VectorDB,
+        index: Hnsw<'static, f32, DistCosine>,
+        /// Indexed patterns; a vector's index id is its position here.
+        patterns: Vec<FlowPattern>,
         engine: SonaEngine,
         cfg: RuVectorPatternMatcherConfig,
-        size: usize,
     }
+
+    /// Initial capacity hint for the index; it grows past this as needed.
+    const INDEX_CAPACITY_HINT: usize = 10_000;
+    /// Layer count; `hnsw_rs` caps it at 16.
+    const INDEX_MAX_LAYERS: usize = 16;
 
     impl RuVectorPatternMatcher {
         pub fn new(cfg: RuVectorPatternMatcherConfig) -> Result<Self, RuVectorPatternMatcherError> {
-            let hnsw = HnswConfig {
-                m: cfg.hnsw_m,
-                ef_construction: cfg.hnsw_ef_construction,
-                ef_search: cfg.hnsw_ef_search,
-                ..HnswConfig::default()
-            };
-            let opts = DbOptions {
-                dimensions: cfg.dim,
-                distance_metric: DistanceMetric::Cosine,
-                storage_path: String::new(),
-                hnsw_config: Some(hnsw),
-                quantization: None,
-            };
-            let db = VectorDB::new(opts)
-                .map_err(|e| RuVectorPatternMatcherError::VectorDb(e.to_string()))?;
+            if !(2..=256).contains(&cfg.hnsw_m) {
+                return Err(RuVectorPatternMatcherError::InvalidHnswM(cfg.hnsw_m));
+            }
+            let index = Hnsw::new(
+                cfg.hnsw_m,
+                INDEX_CAPACITY_HINT,
+                INDEX_MAX_LAYERS,
+                cfg.hnsw_ef_construction,
+                DistCosine {},
+            );
             let engine: SonaEngine = SonaEngineBuilder::new().hidden_dim(cfg.dim).build();
             Ok(Self {
-                db,
+                index,
+                patterns: Vec::new(),
                 engine,
                 cfg,
-                size: 0,
             })
         }
 
@@ -195,38 +194,14 @@ mod ruvector_backend {
                 );
                 return false;
             }
-
-            let mut md = HashMap::new();
-            md.insert(
-                "description".into(),
-                serde_json::Value::String(pattern.description.clone()),
-            );
-            md.insert(
-                "source_account_id".into(),
-                serde_json::Value::String(pattern.source_account_id.to_string()),
-            );
-            md.insert(
-                "target_account_id".into(),
-                serde_json::Value::String(pattern.target_account_id.to_string()),
-            );
-            md.insert("confidence".into(), serde_json::json!(pattern.confidence));
-            md.insert("match_count".into(), serde_json::json!(pattern.match_count));
-
-            let entry = VectorEntry {
-                id: None,
-                vector: vector.to_vec(),
-                metadata: Some(md),
-            };
-            match self.db.insert(entry) {
-                Ok(_) => {
-                    self.size += 1;
-                    true
-                }
-                Err(e) => {
-                    tracing::warn!(error = %e, "flow-pattern HNSW insert failed");
-                    false
-                }
+            if !has_direction(vector) {
+                tracing::debug!("store_pattern_with_vector vector is zero or not finite");
+                return false;
             }
+
+            self.index.insert((vector, self.patterns.len()));
+            self.patterns.push(pattern);
+            true
         }
 
         /// k-NN probe with a caller-supplied query vector. Returns the
@@ -248,41 +223,21 @@ mod ruvector_backend {
                 );
                 return None;
             }
+            if !has_direction(query_vector) {
+                tracing::debug!("infer_target_with_vector vector is zero or not finite");
+                return None;
+            }
 
-            let q = SearchQuery {
-                vector: query_vector.to_vec(),
-                k: 5,
-                filter: None,
-                ef_search: None,
-            };
-            let hits = match self.db.search(q) {
-                Ok(h) => h,
-                Err(e) => {
-                    tracing::warn!(error = %e, "flow-pattern HNSW search failed");
-                    return None;
-                }
-            };
-
-            let source_str = source_account_id.to_string();
-            hits.into_iter()
+            self.index
+                .search(query_vector, 5, self.cfg.hnsw_ef_search)
+                .into_iter()
                 .filter_map(|hit| {
-                    let md = hit.metadata.as_ref()?;
-                    let src = md.get("source_account_id")?.as_str()?;
-                    if src != source_str {
-                        return None;
-                    }
-                    let target = md.get("target_account_id")?.as_str()?;
-                    let target_uuid = Uuid::parse_str(target).ok()?;
-                    let matched = md
-                        .get("description")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("")
-                        .to_string();
-                    let sim = cosine_similarity_from_score(hit.score);
-                    Some(InferredTarget {
-                        target_account_id: target_uuid,
-                        confidence: sim,
-                        matched_pattern: matched,
+                    let p = self.patterns.get(hit.d_id)?;
+                    (p.source_account_id == source_account_id).then(|| InferredTarget {
+                        target_account_id: p.target_account_id,
+                        // Cosine *distance*: 0 = identical, higher = further.
+                        confidence: (1.0 - f64::from(hit.distance)).clamp(0.0, 1.0),
+                        matched_pattern: p.description.clone(),
                     })
                 })
                 .find(|t| t.confidence >= min_confidence)
@@ -322,13 +277,15 @@ mod ruvector_backend {
         fn record_dismissal(&mut self, _description: &str, _source_account_id: Uuid) {}
 
         fn pattern_count(&self) -> usize {
-            self.size
+            self.patterns.len()
         }
     }
 
-    fn cosine_similarity_from_score(score: f32) -> f64 {
-        let s = 1.0 - score as f64;
-        s.clamp(0.0, 1.0)
+    /// Cosine similarity needs a finite, non-zero vector. `hnsw_rs` panics on
+    /// NaN and reports a zero vector as a perfect match, so reject both.
+    fn has_direction(vector: &[f32]) -> bool {
+        let norm_sq: f32 = vector.iter().map(|x| x * x).sum();
+        norm_sq.is_finite() && norm_sq > 0.0
     }
 
     #[cfg(test)]
@@ -385,6 +342,19 @@ mod ruvector_backend {
             let v = unit_vec(1, 32);
             let ok = m.store_pattern_with_vector(pattern("X", Uuid::nil(), Uuid::nil()), &v);
             assert!(!ok);
+            assert_eq!(m.pattern_count(), 0);
+        }
+
+        #[test]
+        fn zero_and_nan_vectors_rejected() {
+            let mut m = RuVectorPatternMatcher::new(cfg_dim(4)).expect("build");
+            for bad in [[0.0; 4], [f32::NAN; 4]] {
+                let p = pattern("X", Uuid::nil(), Uuid::nil());
+                assert!(!m.store_pattern_with_vector(p, &bad));
+                assert!(m
+                    .infer_target_with_vector("X", Uuid::nil(), &bad, 0.0)
+                    .is_none());
+            }
             assert_eq!(m.pattern_count(), 0);
         }
 

@@ -2,10 +2,6 @@
 # Format: one RUSTSEC ID per line; lines starting with # are comments.
 # Reviewed by maintainers; remove an entry once the upstream dep is patched.
 
-# RUSTSEC-2025-0141: bincode 1.x/2.x unmaintained (informational, no CVE)
-# Deep transitive dep (optional ruvector / `sona` feature); no drop-in replacement wired up.
-RUSTSEC-2025-0141
-
 # RUSTSEC-2024-0436: paste unmaintained (informational, no CVE)
 # Transitive dep via candle/tokenizers; no drop-in replacement used.
 RUSTSEC-2024-0436

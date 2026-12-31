@@ -1,7 +1,7 @@
 //! RuVector-backed Tier 2 semantic store (ADR-012 / ADR-017).
 //!
 //! Compiles only when the `sona` feature is enabled. At this feature
-//! level we depend on `ruvector-core` (HNSW + SIMD, memory-only) and
+//! level we depend on `hnsw_rs` (HNSW index, memory-only) and
 //! `ruvector-sona` (ReasoningBank + MicroLoRA). See
 //! `docs/spikes/ruvector-phase0.md` for the API decisions this is built on.
 //!
@@ -18,10 +18,7 @@
 //! is fine because the retrieval signal in `find_patterns` does not
 //! depend on MicroLoRA.
 
-use std::collections::HashMap;
-
-use ruvector_core::types::{DbOptions, HnswConfig};
-use ruvector_core::{DistanceMetric, SearchQuery, VectorDB, VectorEntry};
+use hnsw_rs::prelude::{DistCosine, Hnsw};
 use ruvector_sona::engine::SonaEngineBuilder;
 use ruvector_sona::SonaEngine;
 
@@ -39,20 +36,31 @@ use crate::types::{CategorizationTier, CategoryAssignment, UncategorizedTransact
 /// are logged and converted to "no match"; the cascade falls through to
 /// lower-confidence tiers rather than aborting the user's categorization.
 pub struct RuVectorEmbeddingStore {
-    db: VectorDB,
+    index: Hnsw<'static, f32, DistCosine>,
+    /// Labels for the indexed vectors; a vector's index id is its position here.
+    labels: Vec<Label>,
     engine: SonaEngine,
     cfg: Tier2Config,
     min_confidence: f64,
-    // `db.len()` is fallible and clones metadata; keep a local counter.
-    size: usize,
 }
+
+struct Label {
+    category: String,
+    subcategory: String,
+}
+
+/// Initial capacity hint for the index; it grows past this as needed.
+const INDEX_CAPACITY_HINT: usize = 10_000;
+/// Layer count; `hnsw_rs` caps it at 16.
+const INDEX_MAX_LAYERS: usize = 16;
 
 /// Error surface for construction. Kept narrow on purpose — runtime errors
 /// during `learn` / `categorize` are handled internally and logged.
 #[derive(Debug, thiserror::Error)]
 pub enum RuVectorStoreError {
-    #[error("ruvector VectorDB construction failed: {0}")]
-    VectorDb(String),
+    /// `hnsw_rs` exits the process above 256, so check before calling it.
+    #[error("hnsw_m must be between 2 and 256, got {0}")]
+    InvalidHnswM(usize),
 }
 
 impl RuVectorEmbeddingStore {
@@ -60,30 +68,26 @@ impl RuVectorEmbeddingStore {
     /// (`CategorizeConfig::semantic_min_confidence`); matches below it are
     /// reported as "no match" and the cascade falls through.
     pub fn new(cfg: Tier2Config, min_confidence: f64) -> Result<Self, RuVectorStoreError> {
-        let hnsw = HnswConfig {
-            m: cfg.hnsw_m,
-            ef_construction: cfg.hnsw_ef_construction,
-            ef_search: cfg.hnsw_ef_search,
-            ..HnswConfig::default()
-        };
-        let opts = DbOptions {
-            dimensions: cfg.dim,
-            distance_metric: DistanceMetric::Cosine,
-            storage_path: String::new(), // memory-only: Postgres is the source of truth
-            hnsw_config: Some(hnsw),
-            quantization: None,
-        };
-
-        let db = VectorDB::new(opts).map_err(|e| RuVectorStoreError::VectorDb(e.to_string()))?;
+        if !(2..=256).contains(&cfg.hnsw_m) {
+            return Err(RuVectorStoreError::InvalidHnswM(cfg.hnsw_m));
+        }
+        // Memory-only: Postgres is the source of truth.
+        let index = Hnsw::new(
+            cfg.hnsw_m,
+            INDEX_CAPACITY_HINT,
+            INDEX_MAX_LAYERS,
+            cfg.hnsw_ef_construction,
+            DistCosine {},
+        );
 
         let engine: SonaEngine = SonaEngineBuilder::new().hidden_dim(cfg.dim).build();
 
         Ok(Self {
-            db,
+            index,
+            labels: Vec::new(),
             engine,
             cfg,
             min_confidence,
-            size: 0,
         })
     }
 
@@ -104,7 +108,8 @@ impl RuVectorEmbeddingStore {
         &self.cfg
     }
 
-    fn search_top(&self, vector: &[f32]) -> Option<ruvector_core::SearchResult> {
+    /// Nearest stored label and its cosine similarity, clamped to `[0, 1]`.
+    fn search_top(&self, vector: &[f32]) -> Option<(&Label, f64)> {
         if vector.len() != self.cfg.dim {
             tracing::debug!(
                 got = vector.len(),
@@ -113,33 +118,27 @@ impl RuVectorEmbeddingStore {
             );
             return None;
         }
-
-        let query = SearchQuery {
-            vector: vector.to_vec(),
-            k: 1,
-            filter: None,
-            ef_search: None,
-        };
-        match self.db.search(query) {
-            Ok(mut hits) => hits.pop(),
-            Err(e) => {
-                tracing::warn!(error = %e, "Tier 2 HNSW search failed");
-                None
-            }
+        if !has_direction(vector) {
+            tracing::debug!("Tier 2 query vector is zero or not finite");
+            return None;
         }
+
+        let hit = self
+            .index
+            .search(vector, 1, self.cfg.hnsw_ef_search)
+            .into_iter()
+            .next()?;
+        let label = self.labels.get(hit.d_id)?;
+        // Cosine *distance*: 0 = identical, higher = further.
+        Some((label, (1.0 - f64::from(hit.distance)).clamp(0.0, 1.0)))
     }
 }
 
-// Cosine distance in ruvector-core is returned as a *distance* (lower is
-// better; 0 = identical, higher = further). Convert to a [0,1]-ish
-// similarity for the Tier 2 threshold check.
-fn cosine_similarity_from_score(score: f32) -> f64 {
-    let s = 1.0 - score as f64;
-    s.clamp(0.0, 1.0)
-}
-
-fn meta_str<'a>(md: &'a Option<HashMap<String, serde_json::Value>>, key: &str) -> Option<&'a str> {
-    md.as_ref()?.get(key)?.as_str()
+/// Cosine similarity needs a finite, non-zero vector. `hnsw_rs` panics on NaN
+/// and reports a zero vector as a perfect match, so reject both up front.
+fn has_direction(vector: &[f32]) -> bool {
+    let norm_sq: f32 = vector.iter().map(|x| x * x).sum();
+    norm_sq.is_finite() && norm_sq > 0.0
 }
 
 impl SemanticCategorizer for RuVectorEmbeddingStore {
@@ -158,12 +157,12 @@ impl SemanticCategorizer for RuVectorEmbeddingStore {
         // `learn_with_vector`. We intentionally do not hash the description
         // to synthesize a pseudo-vector: that produces silently wrong
         // retrieval behavior (Phase 0 verified this hazard for the
-        // `HashEmbedding` path in ruvector-core).
+        // `HashEmbedding` path we tried first).
         tracing::debug!("RuVectorEmbeddingStore::learn called without vector; ignored");
     }
 
     fn index_size(&self) -> usize {
-        self.size
+        self.labels.len()
     }
 }
 
@@ -173,7 +172,7 @@ impl SemanticVectorIngest for RuVectorEmbeddingStore {
         description: &str,
         category: &str,
         subcategory: &str,
-        confidence: f64,
+        _confidence: f64,
         vector: Option<&[f32]>,
     ) -> bool {
         let Some(v) = vector else {
@@ -192,37 +191,20 @@ impl SemanticVectorIngest for RuVectorEmbeddingStore {
             );
             return false;
         }
-
-        let mut md = HashMap::new();
-        md.insert(
-            "desc".into(),
-            serde_json::Value::String(description.to_string()),
-        );
-        md.insert(
-            "category".into(),
-            serde_json::Value::String(category.to_string()),
-        );
-        md.insert(
-            "subcategory".into(),
-            serde_json::Value::String(subcategory.to_string()),
-        );
-        md.insert("confidence".into(), serde_json::json!(confidence));
-
-        let entry = VectorEntry {
-            id: None,
-            vector: v.to_vec(),
-            metadata: Some(md),
-        };
-        match self.db.insert(entry) {
-            Ok(_) => {
-                self.size += 1;
-                true
-            }
-            Err(e) => {
-                tracing::warn!(error = %e, description, "Tier 2 HNSW insert failed");
-                false
-            }
+        if !has_direction(v) {
+            tracing::debug!(
+                description,
+                "learn_with_vector vector is zero or not finite"
+            );
+            return false;
         }
+
+        self.index.insert((v, self.labels.len()));
+        self.labels.push(Label {
+            category: category.to_string(),
+            subcategory: subcategory.to_string(),
+        });
+        true
     }
 }
 
@@ -234,22 +216,15 @@ pub fn categorize_with_vector(
     txn: &UncategorizedTransaction,
     vector: &[f32],
 ) -> Option<CategoryAssignment> {
-    let hit = store.search_top(vector)?;
-    let sim = cosine_similarity_from_score(hit.score);
-    if sim < store.min_confidence {
-        return None;
-    }
-    let md = hit.metadata;
-    let category = meta_str(&md, "category").unwrap_or("").to_string();
-    let subcategory = meta_str(&md, "subcategory").unwrap_or("").to_string();
-    if category.is_empty() {
+    let (label, sim) = store.search_top(vector)?;
+    if sim < store.min_confidence || label.category.is_empty() {
         return None;
     }
 
     Some(CategoryAssignment {
         transaction_id: txn.id,
-        category,
-        subcategory,
+        category: label.category.clone(),
+        subcategory: label.subcategory.clone(),
         merchant_name: String::new(),
         confidence: sim,
         source_tier: CategorizationTier::SemanticSearch,
@@ -305,6 +280,52 @@ mod tests {
         let ok = store.learn_with_vector("X", "a", "b", 0.9, Some(&v));
         assert!(!ok);
         assert_eq!(store.index_size(), 0);
+    }
+
+    #[test]
+    fn zero_and_nan_vectors_rejected() {
+        let mut store = RuVectorEmbeddingStore::new(cfg_dim(4), 0.0).expect("build");
+        for bad in [[0.0; 4], [f32::NAN; 4], [f32::INFINITY; 4]] {
+            assert!(!store.learn_with_vector("X", "a", "b", 0.9, Some(&bad)));
+            assert!(store.search_top(&bad).is_none());
+        }
+        assert_eq!(store.index_size(), 0);
+    }
+
+    #[test]
+    fn out_of_range_hnsw_m_is_an_error() {
+        for hnsw_m in [0, 1, 257] {
+            let cfg = Tier2Config {
+                hnsw_m,
+                ..cfg_dim(4)
+            };
+            assert!(RuVectorEmbeddingStore::new(cfg, 0.0).is_err());
+        }
+    }
+
+    /// The index is approximate; check its best hit against an exact scan.
+    #[test]
+    fn top_hit_matches_exact_scan() {
+        let dim = 32;
+        let mut store = RuVectorEmbeddingStore::new(cfg_dim(dim), 0.0).expect("build");
+        let stored: Vec<Vec<f32>> = (0..1000).map(|i| unit_vec(i + 1, dim)).collect();
+        for (i, v) in stored.iter().enumerate() {
+            assert!(store.learn_with_vector("X", &i.to_string(), "s", 0.9, Some(v)));
+        }
+        let hits = (0..100)
+            .filter(|q| {
+                let query = unit_vec(10_000 + q, dim);
+                let dot = |v: &Vec<f32>| v.iter().zip(&query).map(|(a, b)| a * b).sum::<f32>();
+                let exact = (0..stored.len())
+                    .max_by(|&a, &b| dot(&stored[a]).total_cmp(&dot(&stored[b])))
+                    .unwrap();
+                store.search_top(&query).unwrap().0.category == exact.to_string()
+            })
+            .count();
+        assert!(
+            hits >= 95,
+            "only {hits}/100 best hits matched the exact scan"
+        );
     }
 
     #[test]
