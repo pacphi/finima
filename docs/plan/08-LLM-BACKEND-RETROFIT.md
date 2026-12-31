@@ -1,5 +1,8 @@
 # LLM Backend Retrofit: Candle, Ollama & Hardware-Aware Inference
 
+> **Historical (2026-12-30):** the Candle/mistral.rs backend described here was removed. See the update in
+> [ADR-010](../ADRs/ADR-010-candle-mistralrs-inference-backend.md). Kept as a record.
+>
 > **Status:** Complete  
 > **Date:** 2026-04-11  
 > **Relates to:** ADR-003 (Local LLM for Categorization), ADR-010 (Candle/mistral.rs Backend), DDD-004 (Intelligence Bounded Context)

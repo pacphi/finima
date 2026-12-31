@@ -19,7 +19,7 @@ This crate contains all financial computation logic for Finima. It operates as a
 
 ## Dependencies
 
-Depends on **finima-core** for domain model types (`AccountType`, `Frequency`, etc.) and `Decimal` usage conventions. Uses `chrono` for date arithmetic, `rust_decimal` for all monetary math, and `serde` for result serialization.
+Depends on **finima-core** for domain model types (`AccountType`, `Frequency`, etc.) and `Decimal` usage conventions. Uses `jiff` for date arithmetic, `rust_decimal` for all monetary math, and `serde` for result serialization.
 
 ## Developer Top-of-Mind
 

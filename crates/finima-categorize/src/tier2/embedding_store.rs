@@ -205,7 +205,6 @@ impl SemanticVectorIngest for EmbeddingStore {
 
 #[cfg(test)]
 mod tests {
-    use chrono::NaiveDate;
     use rust_decimal::Decimal;
     use uuid::Uuid;
 
@@ -351,7 +350,7 @@ mod tests {
             id: Uuid::new_v4(),
             description: "STARBUCKS COFFEE #9999".to_string(),
             amount: Decimal::new(-575, 2),
-            date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+            date: jiff::civil::date(2026, 1, 15),
             mcc: None,
         };
 

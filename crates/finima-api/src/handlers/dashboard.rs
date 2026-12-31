@@ -1,7 +1,9 @@
 use axum::extract::{Query, State};
 use axum::response::IntoResponse;
 use axum::Json;
-use chrono::{Months, NaiveDate, Utc};
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
+use jiff::{Span, Timestamp};
 use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -64,7 +66,7 @@ pub struct DashboardSummary {
 
 #[derive(Debug, Serialize)]
 pub struct NetWorthEntry {
-    pub date: NaiveDate,
+    pub date: Date,
     pub total: Decimal,
     pub assets: Decimal,
     pub liabilities: Decimal,
@@ -72,7 +74,7 @@ pub struct NetWorthEntry {
 
 #[derive(Debug, Serialize)]
 pub struct CashFlowEntry {
-    pub month: NaiveDate,
+    pub month: Date,
     pub income: Decimal,
     pub expenses: Decimal,
     pub net: Decimal,
@@ -216,9 +218,11 @@ pub async fn get_net_worth(
         })
         .collect();
 
-    let today = Utc::now().date_naive();
-    let start = today
-        .checked_sub_months(Months::new(params.months as u32))
+    let today = TimeZone::UTC.to_datetime(Timestamp::now()).date();
+    let start = i64::try_from(params.months)
+        .ok()
+        .and_then(|m| Span::new().try_months(m).ok())
+        .and_then(|span| today.checked_sub(span).ok())
         .unwrap_or(today);
 
     let series = compute_net_worth_series(&snapshots, &txns, start, today);
@@ -426,7 +430,7 @@ pub async fn get_subcategory_spending(
                 .as_deref()
                 .map(|m| parse_month(&Some(m.to_string())))
                 .transpose()?
-                .unwrap_or_else(|| NaiveDate::from_ymd_opt(1970, 1, 1).unwrap()),
+                .unwrap_or_else(|| jiff::civil::date(1970, 1, 1)),
         )
         .await
         .unwrap_or_default();

@@ -36,7 +36,7 @@ pub enum Tier2Backend {
     /// plateau quickly as the corpus grows beyond a few thousand examples.
     #[default]
     Jaccard,
-    /// HNSW-backed `VectorDB` from `ruvector-core`, optionally paired with
+    /// HNSW index from `hnsw_rs`, optionally paired with
     /// `ruvector-sona` ReasoningBank patterns (ADR-017). Requires the
     /// `sona` feature to be enabled at compile time. If the feature is off,
     /// [`Tier2Config::resolved_backend`] returns [`Tier2Backend::Jaccard`]
@@ -84,8 +84,7 @@ pub struct Tier2Config {
     pub hnsw_m: usize,
     /// HNSW `ef_construction` — candidate list size during insertion.
     pub hnsw_ef_construction: usize,
-    /// HNSW `ef_search` — candidate list size during queries. Can be
-    /// overridden per-query via `ruvector_core::types::SearchQuery`.
+    /// HNSW `ef_search` — candidate list size during queries.
     pub hnsw_ef_search: usize,
     /// If true, spawn a background bootstrap task on first engine
     /// construction that seeds the Tier 2 store from historical

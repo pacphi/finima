@@ -1,8 +1,7 @@
 //! Shared tool-call response parsing for all LLM backends.
 //!
-//! Both OllamaClient and CandleClient produce OpenAI-compatible tool-call
-//! responses. This module extracts the parsing logic so it is written once
-//! and tested once.
+//! OllamaClient produces OpenAI-compatible tool-call responses. This module
+//! holds the parsing logic so any backend can share it.
 
 use rust_decimal::Decimal;
 
@@ -188,14 +187,13 @@ pub fn extract_content(response: &serde_json::Value) -> Result<String, LlmError>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
     use uuid::Uuid;
 
     fn make_test_txns(count: usize) -> Vec<TransactionInput> {
         (0..count)
             .map(|i| TransactionInput {
                 id: Uuid::new_v4(),
-                date: NaiveDate::from_ymd_opt(2026, 4, 1).unwrap(),
+                date: jiff::civil::date(2026, 4, 1),
                 amount: rust_decimal::Decimal::new(-1000, 2),
                 description: format!("TEST {}", i),
             })

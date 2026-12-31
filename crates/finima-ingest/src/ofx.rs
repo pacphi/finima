@@ -1,6 +1,6 @@
 //! OFX/QFX/QBO parser supporting both SGML and XML styles.
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use std::str::FromStr;
 
@@ -130,7 +130,7 @@ impl OfxParser {
     }
 
     /// Parse OFX date format: YYYYMMDD or YYYYMMDDHHMMSS[.XXX:TZ]
-    fn parse_ofx_date(s: &str) -> Result<NaiveDate> {
+    fn parse_ofx_date(s: &str) -> Result<Date> {
         let clean = s.trim();
         // Take just the date portion (first 8 chars)
         if clean.len() < 8 {
@@ -141,7 +141,7 @@ impl OfxParser {
         }
 
         let date_part = &clean[..8];
-        NaiveDate::parse_from_str(date_part, "%Y%m%d").map_err(|e| {
+        Date::strptime("%Y%m%d", date_part).map_err(|e| {
             IngestError::InvalidDate(format!("Cannot parse OFX date '{}': {}", clean, e))
         })
     }
@@ -169,7 +169,7 @@ impl FileParser for OfxParser {
             .take(20)
             .map(|t| {
                 vec![
-                    t.date.format("%Y-%m-%d").to_string(),
+                    t.date.strftime("%Y-%m-%d").to_string(),
                     t.amount.to_string(),
                     t.description.clone(),
                     t.memo.clone().unwrap_or_default(),
@@ -336,7 +336,7 @@ NEWFILEUID:NONE
     #[test]
     fn parse_ofx_sgml_first_transaction() {
         let txns = OfxParser::parse(OFX_SGML.as_bytes()).unwrap();
-        assert_eq!(txns[0].date, NaiveDate::from_ymd_opt(2024, 1, 5).unwrap());
+        assert_eq!(txns[0].date, jiff::civil::date(2024, 1, 5));
         assert_eq!(txns[0].amount, Decimal::from_str("-45.99").unwrap());
         assert_eq!(txns[0].description, "GROCERY STORE");
         assert_eq!(txns[0].memo.as_deref(), Some("Weekly groceries"));
@@ -346,7 +346,7 @@ NEWFILEUID:NONE
     fn parse_ofx_sgml_date_with_time() {
         let txns = OfxParser::parse(OFX_SGML.as_bytes()).unwrap();
         // Fourth transaction has DTPOSTED with time: 20240115120000
-        assert_eq!(txns[3].date, NaiveDate::from_ymd_opt(2024, 1, 15).unwrap());
+        assert_eq!(txns[3].date, jiff::civil::date(2024, 1, 15));
     }
 
     #[test]
@@ -361,13 +361,13 @@ NEWFILEUID:NONE
     #[test]
     fn parse_ofx_date_yyyymmdd() {
         let d = OfxParser::parse_ofx_date("20240315").unwrap();
-        assert_eq!(d, NaiveDate::from_ymd_opt(2024, 3, 15).unwrap());
+        assert_eq!(d, jiff::civil::date(2024, 3, 15));
     }
 
     #[test]
     fn parse_ofx_date_with_timestamp() {
         let d = OfxParser::parse_ofx_date("20240315120000.000[-5:EST]").unwrap();
-        assert_eq!(d, NaiveDate::from_ymd_opt(2024, 3, 15).unwrap());
+        assert_eq!(d, jiff::civil::date(2024, 3, 15));
     }
 
     #[test]

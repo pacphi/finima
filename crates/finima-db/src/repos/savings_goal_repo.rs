@@ -1,4 +1,5 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
+use jiff_sqlx::ToSqlx;
 use rust_decimal::Decimal;
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -23,7 +24,7 @@ impl PgSavingsGoalRepo {
         portfolio_id: Uuid,
         name: &str,
         target_amount: Decimal,
-        target_date: Option<NaiveDate>,
+        target_date: Option<Date>,
         linked_account_id: Option<Uuid>,
     ) -> Result<SavingsGoal, AppError> {
         let goal = sqlx::query_as::<_, SavingsGoal>(
@@ -39,7 +40,7 @@ impl PgSavingsGoalRepo {
         .bind(portfolio_id)
         .bind(name)
         .bind(target_amount)
-        .bind(target_date)
+        .bind(target_date.map(|d| d.to_sqlx()))
         .bind(linked_account_id)
         .fetch_one(&self.pool)
         .await?;
@@ -75,7 +76,7 @@ impl PgSavingsGoalRepo {
         name: Option<&str>,
         target_amount: Option<Decimal>,
         current_amount: Option<Decimal>,
-        target_date: Option<NaiveDate>,
+        target_date: Option<Date>,
     ) -> Result<SavingsGoal, AppError> {
         let goal = sqlx::query_as::<_, SavingsGoal>(
             r#"
@@ -93,7 +94,7 @@ impl PgSavingsGoalRepo {
         .bind(name)
         .bind(target_amount)
         .bind(current_amount)
-        .bind(target_date)
+        .bind(target_date.map(|d| d.to_sqlx()))
         .fetch_one(&self.pool)
         .await?;
 

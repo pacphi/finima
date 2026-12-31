@@ -29,7 +29,7 @@ This crate is the domain layer of Finima. It defines every domain entity (User, 
 
 ## Dependencies
 
-This crate has no internal finima dependencies -- it is the root of the dependency graph. External dependencies include `rust_decimal` for monetary values, `sqlx` for database type derives, `chrono` for date/time, `uuid` for identifiers, and `serde`/`serde_json` for serialization.
+This crate has no internal finima dependencies -- it is the root of the dependency graph. External dependencies include `rust_decimal` for monetary values, `sqlx` for database type derives, `jiff` for date/time, `uuid` for identifiers, and `serde`/`serde_json` for serialization.
 
 The `axum` dependency is **optional** behind the `axum` feature flag. When enabled, `AppError` implements `IntoResponse` for direct use as an Axum handler return type.
 

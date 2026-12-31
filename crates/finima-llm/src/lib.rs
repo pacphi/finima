@@ -1,21 +1,16 @@
 //! LLM client abstraction for Finima.
 //!
 //! Provides a trait-based interface for transaction categorization
-//! via Candle (in-process) or Ollama (HTTP) backends.
+//! via an Ollama (HTTP) backend.
 
 pub mod batch_json;
 pub mod categorizer;
 pub mod client;
 pub mod enricher;
 pub mod error;
-pub mod hardware;
-pub mod model_download;
 pub mod prompts;
 pub mod tool_calling;
 pub mod tool_defs;
-
-#[cfg(feature = "candle")]
-pub mod candle_backend;
 
 // Re-export primary types for convenience.
 pub use batch_json::{
@@ -29,19 +24,14 @@ pub use client::{
 };
 pub use enricher::{normalize_merchant, titlecase};
 pub use error::LlmError;
-pub use hardware::{detect_hardware, resolve_model, HardwareProfile, ModelSelection};
 
 #[cfg(feature = "ollama")]
 pub use client::OllamaClient;
-
-#[cfg(feature = "candle")]
-pub use candle_backend::{CandleClient, CandleConfig};
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use async_trait::async_trait;
-    use chrono::NaiveDate;
     use rust_decimal::Decimal;
     use std::sync::Arc;
     use uuid::Uuid;
@@ -136,7 +126,7 @@ mod tests {
     fn make_txn(desc: &str) -> TransactionInput {
         TransactionInput {
             id: Uuid::new_v4(),
-            date: NaiveDate::from_ymd_opt(2026, 4, 8).unwrap(),
+            date: jiff::civil::date(2026, 4, 8),
             amount: Decimal::new(-4250, 2), // -42.50
             description: desc.to_string(),
         }
@@ -146,7 +136,7 @@ mod tests {
         (0..count)
             .map(|i| TransactionInput {
                 id: Uuid::new_v4(),
-                date: NaiveDate::from_ymd_opt(2026, 4, 1 + (i % 28) as u32).unwrap(),
+                date: jiff::civil::date(2026, 4, 1 + (i % 28) as i8),
                 amount: Decimal::new(-(1000 + i as i64 * 100), 2),
                 description: format!("TEST MERCHANT {}", i),
             })
@@ -479,7 +469,7 @@ mod tests {
         let group = RecurringGroupCandidate {
             merchant_name: "Netflix".to_string(),
             transactions: vec![RecurringTransactionSummary {
-                date: NaiveDate::from_ymd_opt(2026, 3, 15).unwrap(),
+                date: jiff::civil::date(2026, 3, 15),
                 amount: Decimal::new(-999, 2),
                 description: "NETFLIX.COM".to_string(),
             }],
@@ -509,7 +499,7 @@ mod tests {
         let group = RecurringGroupCandidate {
             merchant_name: "Netflix".to_string(),
             transactions: vec![RecurringTransactionSummary {
-                date: NaiveDate::from_ymd_opt(2026, 3, 15).unwrap(),
+                date: jiff::civil::date(2026, 3, 15),
                 amount: Decimal::new(-999, 2),
                 description: "NETFLIX.COM".to_string(),
             }],

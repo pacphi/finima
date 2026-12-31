@@ -21,7 +21,8 @@
 use std::fs;
 use std::path::PathBuf;
 
-use chrono::{Datelike, Duration, NaiveDate, Weekday};
+use jiff::civil::{Date, Weekday};
+use jiff::Span;
 
 // ---------------------------------------------------------------------------
 // Deterministic RNG (splitmix64). Self-contained so re-runs are byte-stable
@@ -86,8 +87,8 @@ const RG_INVEST_ACH: &str = "e2000000-0000-4000-8000-00000000000b";
 const SAVINGS_GOAL_ID: &str = "f2000000-0000-4000-8000-000000000001";
 
 // 18-month window working back from 2026-04-20.
-const END_DATE: (i32, u32, u32) = (2026, 4, 20);
-const START_DATE: (i32, u32, u32) = (2024, 10, 20);
+const END_DATE: (i16, i8, i8) = (2026, 4, 20);
+const START_DATE: (i16, i8, i8) = (2024, 10, 20);
 
 // Seed fixed so regeneration is byte-stable.
 const RNG_SEED: u64 = 0xF104_9A5A_1177_CC42;
@@ -100,7 +101,7 @@ const RNG_SEED: u64 = 0xF104_9A5A_1177_CC42;
 struct Txn {
     id: String,
     account_id: &'static str,
-    date: NaiveDate,
+    date: Date,
     description: &'static str,
     amount: f64,
     category: &'static str,
@@ -127,15 +128,15 @@ struct Flow {
     source_txn: String,
     target_txn: String,
     amount: f64,
-    flow_date: NaiveDate,
+    flow_date: Date,
 }
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-fn date(y: i32, m: u32, d: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(y, m, d).expect("valid date")
+fn date(y: i16, m: i8, d: i8) -> Date {
+    Date::new(y, m, d).expect("valid date")
 }
 
 fn txn_uuid(seq: u32) -> String {
@@ -185,8 +186,8 @@ fn main() {
     // -----------------------------------------------------------------
     {
         let mut d = start;
-        while d.weekday() != Weekday::Fri {
-            d = d.succ_opt().unwrap();
+        while d.weekday() != Weekday::Friday {
+            d = d.tomorrow().unwrap();
         }
         let mut toggle = true;
         while d <= end {
@@ -207,12 +208,12 @@ fn main() {
                 });
             }
             toggle = !toggle;
-            d += Duration::days(7);
+            d += Span::new().days(7);
         }
     }
 
     // Helper: iterate first-of-month dates in window.
-    let months: Vec<NaiveDate> = {
+    let months: Vec<Date> = {
         let mut v = Vec::new();
         let mut y = start.year();
         let mut m = start.month();
@@ -485,7 +486,7 @@ fn main() {
         // Monthly subscriptions on Amex Reserve.
         for (day, desc, amt, merch, cat, sub, rg) in [
             (
-                4u32,
+                4i8,
                 "NETFLIX.COM",
                 15.99,
                 "Netflix",
@@ -689,7 +690,7 @@ fn main() {
             });
         }
 
-        d += Duration::days(1);
+        d += Span::new().days(1);
     }
 
     // -----------------------------------------------------------------
@@ -821,7 +822,7 @@ fn main() {
 // SQL rendering
 // ---------------------------------------------------------------------------
 
-fn render_sql(txns: &[Txn], flows: &[Flow], months: &[NaiveDate]) -> String {
+fn render_sql(txns: &[Txn], flows: &[Flow], months: &[Date]) -> String {
     let mut out = String::new();
     out.push_str(
         "-- data/sample/sample.sql\n\

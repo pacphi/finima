@@ -1,7 +1,7 @@
 //! CSV/TSV parser with column inference, preview, and full parsing.
 
-use chrono::NaiveDate;
 use csv::ReaderBuilder;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use std::str::FromStr;
 
@@ -305,7 +305,7 @@ pub fn infer_mapping(headers: &[String]) -> ColumnMapping {
 }
 
 /// Try multiple common date formats.
-fn parse_date(s: &str) -> std::result::Result<NaiveDate, ()> {
+fn parse_date(s: &str) -> std::result::Result<Date, ()> {
     let formats = [
         "%m/%d/%Y",
         "%Y-%m-%d",
@@ -318,7 +318,7 @@ fn parse_date(s: &str) -> std::result::Result<NaiveDate, ()> {
         "%B %d, %Y",
     ];
     for fmt in &formats {
-        if let Ok(d) = NaiveDate::parse_from_str(s, fmt) {
+        if let Ok(d) = Date::strptime(fmt, s) {
             return Ok(d);
         }
     }

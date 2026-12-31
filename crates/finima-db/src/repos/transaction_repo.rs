@@ -1,4 +1,5 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
+use jiff_sqlx::ToSqlx;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
@@ -12,7 +13,8 @@ use finima_core::models::Transaction;
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct TransactionForAnalysisRow {
     pub id: Uuid,
-    pub date: NaiveDate,
+    #[sqlx(try_from = "jiff_sqlx::Date")]
+    pub date: Date,
     pub amount: Decimal,
     pub description: String,
     pub merchant_name: Option<String>,
@@ -35,7 +37,7 @@ pub struct PgTransactionRepo {
 #[derive(Debug, Clone)]
 pub struct NewTransaction {
     pub account_id: Uuid,
-    pub date: NaiveDate,
+    pub date: Date,
     pub amount: Decimal,
     pub description: String,
     pub original_description: String,
@@ -54,8 +56,8 @@ pub struct NewTransaction {
 pub struct TransactionFilters {
     pub account_id: Option<Uuid>,
     pub portfolio_id: Option<Uuid>,
-    pub date_from: Option<NaiveDate>,
-    pub date_to: Option<NaiveDate>,
+    pub date_from: Option<Date>,
+    pub date_to: Option<Date>,
     pub category: Option<String>,
     pub amount_min: Option<Decimal>,
     pub amount_max: Option<Decimal>,
@@ -163,7 +165,7 @@ impl PgTransactionRepo {
             for txn in chunk {
                 ids.push(Uuid::new_v4());
                 account_ids.push(account_id);
-                dates.push(txn.date);
+                dates.push(txn.date.to_sqlx());
                 amounts.push(txn.amount);
                 descriptions.push(txn.description.clone());
                 orig_descriptions.push(txn.original_description.clone());
@@ -270,8 +272,8 @@ impl PgTransactionRepo {
         )))
         .bind(filters.account_id)
         .bind(filters.portfolio_id)
-        .bind(filters.date_from)
-        .bind(filters.date_to)
+        .bind(filters.date_from.map(|d| d.to_sqlx()))
+        .bind(filters.date_to.map(|d| d.to_sqlx()))
         .bind(&filters.category)
         .bind(filters.amount_min)
         .bind(filters.amount_max)
@@ -298,8 +300,8 @@ impl PgTransactionRepo {
         )
         .bind(filters.account_id)
         .bind(filters.portfolio_id)
-        .bind(filters.date_from)
-        .bind(filters.date_to)
+        .bind(filters.date_from.map(|d| d.to_sqlx()))
+        .bind(filters.date_to.map(|d| d.to_sqlx()))
         .bind(&filters.category)
         .bind(filters.amount_min)
         .bind(filters.amount_max)
@@ -526,8 +528,8 @@ impl PgTransactionRepo {
     pub async fn list_for_analysis(
         &self,
         portfolio_id: Uuid,
-        start: Option<NaiveDate>,
-        end_exclusive: Option<NaiveDate>,
+        start: Option<Date>,
+        end_exclusive: Option<Date>,
     ) -> Result<Vec<TransactionForAnalysisRow>, AppError> {
         let rows = sqlx::query_as::<_, TransactionForAnalysisRow>(
             r#"
@@ -543,8 +545,8 @@ impl PgTransactionRepo {
             "#,
         )
         .bind(portfolio_id)
-        .bind(start)
-        .bind(end_exclusive)
+        .bind(start.map(|d| d.to_sqlx()))
+        .bind(end_exclusive.map(|d| d.to_sqlx()))
         .fetch_all(&self.pool)
         .await?;
 

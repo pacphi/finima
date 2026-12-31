@@ -246,10 +246,9 @@ Uncategorized transactions are sent to Ollama in batches. The LLM (Gemma 4
 by default) receives transaction descriptions and returns category
 assignments. Results are stored on the transaction records.
 
-The LLM client (`finima-llm`) communicates with Ollama via its HTTP API
-or runs inference in-process via the Candle backend. If the LLM provider
-is set to `none`, or neither the `ollama` nor `candle` compile-time
-feature flag is enabled, no LLM is loaded. In this mode, Tiers 0-2
+The LLM client (`finima-llm`) communicates with Ollama via its HTTP
+API. If the LLM provider is set to `none`, or the `ollama` compile-time
+feature flag is not enabled, no LLM is loaded. In this mode, Tiers 0-2
 (merchant lookup, pattern engine, semantic search) still categorize
 transactions; the remainder stay uncategorized (category = NULL) until
 a real LLM is configured or the user manually categorizes them.
@@ -330,7 +329,7 @@ Significant architectural choices are documented as ADRs:
 | [ADR-007](../ADRs/ADR-007-websocket-realtime-progress.md)        | WebSocket for import/categorization progress                    |
 | [ADR-008](../ADRs/ADR-008-inter-account-flow-detection.md)       | Inter-account flow detection and Sankey visualization           |
 | [ADR-009](../ADRs/ADR-009-externalized-yaml-configuration.md)    | YAML config files with env var override layering                |
-| [ADR-010](../ADRs/ADR-010-candle-mistralrs-inference-backend.md) | In-process Candle/mistral.rs inference as Ollama alternative    |
+| [ADR-010](../ADRs/ADR-010-candle-mistralrs-inference-backend.md) | In-process Candle/mistral.rs inference (superseded, removed)    |
 
 Domain boundaries and bounded contexts are documented in the
 [DDD index](../DDDs/README.md).

@@ -14,16 +14,16 @@ Finima's backend must handle authentication, file parsing (5+ formats), LLM orch
 
 Organize the backend as a **Cargo workspace** with 8 focused crates:
 
-| Crate             | Responsibility                                                                           |
-| ----------------- | ---------------------------------------------------------------------------------------- |
-| `finima-core`     | Domain models, business logic, error types, repository traits                            |
-| `finima-db`       | SQLx + PostgreSQL: migrations, connection pool, repository implementations               |
-| `finima-api`      | Axum HTTP server, routes, middleware, WebSocket, extractors                              |
-| `finima-auth`     | Magic link generation/validation, JWT, Resend client                                     |
-| `finima-ingest`   | File parsers (OFX, QFX, QIF, CSV, XLS/XLSX), dedup, preview                              |
-| `finima-llm`      | LLM client abstraction (Candle/mistral.rs + Ollama), prompts, tool-calling orchestration |
-| `finima-analysis` | Recurring detection, budget computation, health scoring, flow detection                  |
-| `finima-feed`     | RSS/Atom fetching, article summarization, relevance scoring                              |
+| Crate             | Responsibility                                                             |
+| ----------------- | -------------------------------------------------------------------------- |
+| `finima-core`     | Domain models, business logic, error types, repository traits              |
+| `finima-db`       | SQLx + PostgreSQL: migrations, connection pool, repository implementations |
+| `finima-api`      | Axum HTTP server, routes, middleware, WebSocket, extractors                |
+| `finima-auth`     | Magic link generation/validation, JWT, Resend client                       |
+| `finima-ingest`   | File parsers (OFX, QFX, QIF, CSV, XLS/XLSX), dedup, preview                |
+| `finima-llm`      | LLM client abstraction (Ollama), prompts, tool-calling orchestration       |
+| `finima-analysis` | Recurring detection, budget computation, health scoring, flow detection    |
+| `finima-feed`     | RSS/Atom fetching, article summarization, relevance scoring                |
 
 **Dependency direction flows inward:** `finima-api` depends on all other crates. `finima-db` depends on `finima-core`. Feature crates (`auth`, `ingest`, `llm`, `analysis`, `feed`) depend on `finima-core` and optionally on `finima-db`.
 

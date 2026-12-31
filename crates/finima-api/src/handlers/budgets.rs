@@ -77,7 +77,7 @@ pub async fn create_budget(
 ) -> Result<impl IntoResponse, AppError> {
     let portfolio_id = resolve_portfolio_id(&user, &state, body.portfolio_id).await?;
 
-    // Parse month string to NaiveDate (first of month).
+    // Parse month string to Date (first of month).
     let month = parse_month(&Some(body.month.clone()))?;
 
     let budget = state

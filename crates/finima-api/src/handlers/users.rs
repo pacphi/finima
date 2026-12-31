@@ -48,8 +48,8 @@ pub async fn get_current_user(
         email: user.email,
         display_name: user.display_name,
         preferences: user.preferences,
-        created_at: user.created_at.to_rfc3339(),
-        updated_at: user.updated_at.to_rfc3339(),
+        created_at: user.created_at.to_string(),
+        updated_at: user.updated_at.to_string(),
     }))
 }
 
@@ -91,7 +91,7 @@ pub async fn update_preferences(
         email: user.email,
         display_name: user.display_name,
         preferences: user.preferences,
-        created_at: user.created_at.to_rfc3339(),
-        updated_at: user.updated_at.to_rfc3339(),
+        created_at: user.created_at.to_string(),
+        updated_at: user.updated_at.to_string(),
     }))
 }

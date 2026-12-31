@@ -1,4 +1,5 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
+use jiff_sqlx::ToSqlx;
 use rust_decimal::Decimal;
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -15,7 +16,7 @@ pub struct NewAccountFlow {
     pub source_transaction_id: Option<Uuid>,
     pub target_transaction_id: Option<Uuid>,
     pub amount: Decimal,
-    pub flow_date: NaiveDate,
+    pub flow_date: Date,
     pub is_auto_detected: bool,
 }
 
@@ -53,7 +54,7 @@ impl PgFlowRepo {
         .bind(flow.source_transaction_id)
         .bind(flow.target_transaction_id)
         .bind(flow.amount)
-        .bind(flow.flow_date)
+        .bind(flow.flow_date.to_sqlx())
         .bind(flow.is_auto_detected)
         .fetch_one(&self.pool)
         .await?;
@@ -65,7 +66,7 @@ impl PgFlowRepo {
     pub async fn list_by_portfolio_month(
         &self,
         portfolio_id: Uuid,
-        month: NaiveDate,
+        month: Date,
     ) -> Result<Vec<AccountFlow>, AppError> {
         let flows = sqlx::query_as::<_, AccountFlow>(
             r#"
@@ -80,7 +81,7 @@ impl PgFlowRepo {
             "#,
         )
         .bind(portfolio_id)
-        .bind(month)
+        .bind(month.to_sqlx())
         .fetch_all(&self.pool)
         .await?;
 

@@ -1,9 +1,32 @@
 # ADR-010: In-Process Inference via Candle/mistral.rs
 
-**Status:** Accepted  
+**Status:** Superseded (2026-12-30): the in-process backend was removed  
 **Date:** 2026-04-11  
 **Deciders:** Chris Phillipson  
 **Supersedes:** Partial — extends ADR-003 (which remains valid for Ollama and Gemma 4 model choice)
+
+---
+
+## Update (2026-12-30): in-process backend removed
+
+The mistral.rs backend is gone. Finima now talks to an LLM only through Ollama, or runs with none (the default).
+
+**Why:** the newest `mistralrs` on crates.io (0.8.1, April 2026) pins old versions of `candle` (which needs `zip` 7.x) and
+`html2text`. Both have security advisories that Finima cannot fix from outside: RUSTSEC-2026-0429, -0545, -0546, -0547,
+-0548 (`zip`) and RUSTSEC-2026-0736 (`html2text`). Removing it also drops about 300 packages from `Cargo.lock`.
+
+**What we give up:** AI categorization without a separate program, the main goal of this record. Tiers 0-2 still need no
+LLM.
+
+**What stays:** the local Candle _embedder_ (`finima-embed`, `EMBEDDER=candle`), now on candle 0.11, and the shared
+`tool_calling` module.
+
+**Upgrading:** `llm.provider: candle` now logs an error and runs without an LLM. Set it to `ollama` or `none`. An old
+`llm.candle` block is ignored.
+
+**Come back to this if** a maintained in-process engine ships on crates.io with current dependencies.
+
+The original record follows, unchanged.
 
 ---
 

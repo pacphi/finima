@@ -48,42 +48,29 @@ COMPOSE_OBS  := $(COMPOSE) -f docker-compose.yml -f docker-compose.observability
 # ── LLM backend selection ──────────────────────────────────────
 # Set LLM= to control which AI backend is compiled and which Docker
 # services are started.  Valid values:
-#   candle        – in-process inference (CPU)
-#   candle-metal  – in-process inference (Apple Metal GPU)
-#   candle-cuda   – in-process inference (NVIDIA CUDA GPU)
 #   ollama        – HTTP inference via Ollama container
 #   none          – no LLM; categorization uses Tiers 0-2 only
 #
 # Default: none (no LLM — categorization uses Tiers 0-2 only).
-# Override with: make start LLM=ollama  or  make start LLM=candle
+# Override with: make start LLM=ollama
 LLM ?= none
 
-# Auto-promote bare "candle" to the best accelerator for this machine.
-ifeq ($(LLM),candle)
-  ifeq ($(HAS_NVIDIA),1)
-    override LLM := candle-cuda
-  else ifeq ($(HAS_METAL),1)
-    override LLM := candle-metal
-  endif
+# The in-process LLM was removed (ADR-010). Fail early for old commands.
+ifneq ($(filter candle candle-metal candle-cuda,$(LLM)),)
+  $(error LLM=$(LLM) was removed. Use LLM=ollama or LLM=none (EMBEDDER=candle still works))
 endif
 
 # Derive Cargo feature flags from LLM choice.
 ifeq ($(LLM),ollama)
   CARGO_LLM_FEATURES := --features ollama
-else ifeq ($(LLM),candle-metal)
-  CARGO_LLM_FEATURES := --features candle,metal
-else ifeq ($(LLM),candle-cuda)
-  CARGO_LLM_FEATURES := --features candle,cuda
-else ifeq ($(LLM),candle)
-  CARGO_LLM_FEATURES := --features candle
 else
   CARGO_LLM_FEATURES :=
 endif
 
 # ── Embedder backend selection ────────────────────────────────
 # Set EMBEDDER= to control which local embedding backend is compiled
-# and used for Tier 2 / flow-pattern vectors.  Valid values mirror
-# LLM= — no external / paid providers.
+# and used for Tier 2 / flow-pattern vectors.  No external /
+# paid providers.  Valid values:
 #   candle        – in-process inference (CPU)
 #   candle-metal  – in-process inference (Apple Metal GPU)
 #   candle-cuda   – in-process inference (NVIDIA CUDA GPU)
@@ -95,7 +82,7 @@ endif
 # `make start LLM=ollama EMBEDDER=none` to opt out.
 EMBEDDER ?= $(LLM)
 
-# Auto-promote bare "candle" the same way LLM does.
+# Auto-promote bare "candle" to the best accelerator for this machine.
 ifeq ($(EMBEDDER),candle)
   ifeq ($(HAS_NVIDIA),1)
     override EMBEDDER := candle-cuda
@@ -177,7 +164,6 @@ help:
 	@echo "  make test              - Run all tests"
 	@echo ""
 	@echo "$(BOLD)LLM Backend (current: $(LLM)$(if $(filter ollama,$(LLM)), — $(OLLAMA_SOURCE),)):$(RESET)"
-	@echo "  LLM=candle  make dev   - In-process inference (auto-detects Metal/CUDA/CPU)"
 	@echo "  LLM=ollama  make dev   - HTTP inference (auto-detects local vs Docker)"
 	@echo "  LLM=none    make dev   - No LLM (Tiers 0-2 only)"
 	@echo ""
@@ -268,11 +254,10 @@ help:
 	@echo "  observability          - Start SigNoz observability stack"
 	@echo ""
 	@echo "$(BOLD)$(BLUE)═══ AI & Models ═════════════════════════════════════════════════════$(RESET)"
-	@echo "  dev-candle             - Start with Candle LLM (auto-detects GPU)"
 	@echo "  dev-ollama             - Start with Ollama LLM"
 	@echo "  dev-no-llm             - Start without any LLM (Tiers 0-2 only)"
-	@echo "  models                 - List downloaded models (set LLM=candle or ollama)"
-	@echo "  download-model         - Download the default model (set LLM=candle or ollama)"
+	@echo "  models                 - List downloaded models (set LLM=ollama)"
+	@echo "  download-model         - Download the default model (set LLM=ollama)"
 	@echo "  check-ollama           - Diagnose Ollama setup (local vs Docker)"
 	@echo ""
 	@echo "  Run '$(BOLD)make -C frontend$(RESET)' for frontend-specific targets."
@@ -676,10 +661,7 @@ deadcode: ## Check for dead code
 #  LLM / AI Models
 # ═══════════════════════════════════════════════════════════════
 
-.PHONY: dev-candle dev-ollama dev-no-llm models download-model check-ollama
-
-dev-candle: ## Start with Candle in-process LLM (auto-detects Metal/CUDA/CPU)
-	@$(MAKE) dev LLM=candle
+.PHONY: dev-ollama dev-no-llm models download-model check-ollama
 
 dev-ollama: ## Start with Ollama HTTP LLM
 	@$(MAKE) dev LLM=ollama
@@ -687,8 +669,7 @@ dev-ollama: ## Start with Ollama HTTP LLM
 dev-no-llm: ## Start without any LLM (Tiers 0-2 only)
 	@$(MAKE) dev LLM=none
 
-models: ## List downloaded models (set LLM=candle or LLM=ollama)
-ifeq ($(filter candle candle-metal candle-cuda,$(LLM)),)
+models: ## List downloaded models (set LLM=ollama)
 ifeq ($(LLM),ollama)
 	@if docker inspect -f '{{.State.Running}}' finima-ollama 2>/dev/null | grep -q true; then \
 		echo "$(CYAN)Models in Docker Ollama (finima-ollama):$(RESET)"; \
@@ -703,28 +684,10 @@ ifeq ($(LLM),ollama)
 		echo "No Ollama instance found. Start with: make docker-infra LLM=ollama"; \
 	fi
 else
-	$(error Set LLM to candle or ollama (current: $(LLM)))
-endif
-else
-	@HF_CACHE="$${HF_HOME:-$${HOME}/.cache/huggingface}/hub"; \
-	if [ -d "$$HF_CACHE" ]; then \
-		found=0; \
-		for d in "$$HF_CACHE"/models--*; do \
-			[ -d "$$d" ] || continue; \
-			name=$$(basename "$$d" | sed 's/^models--//; s/--/\//g'); \
-			gguf_count=$$(find "$$d" -name '*.gguf' 2>/dev/null | wc -l | tr -d ' '); \
-			printf "  %-45s (%s GGUF files)\n" "$$name" "$$gguf_count"; \
-			found=1; \
-		done; \
-		[ "$$found" = "1" ] || echo "No models found in $$HF_CACHE"; \
-	else \
-		echo "HuggingFace cache not found at $$HF_CACHE"; \
-		echo "Run 'make download-model' to download a model."; \
-	fi
+	$(error Set LLM to ollama (current: $(LLM)))
 endif
 
-download-model: ## Download the default model (set LLM=candle or LLM=ollama)
-ifeq ($(filter candle candle-metal candle-cuda,$(LLM)),)
+download-model: ## Download the default model (set LLM=ollama)
 ifeq ($(LLM),ollama)
 	@if [ "$(OLLAMA_SOURCE)" = "docker" ]; then \
 		echo "$(CYAN)Pulling $(OLLAMA_MODEL) into Docker Ollama...$(RESET)"; \
@@ -737,10 +700,7 @@ ifeq ($(LLM),ollama)
 		exit 1; \
 	fi
 else
-	$(error Set LLM to candle or ollama (current: $(LLM)))
-endif
-else
-	cargo run -p finima-llm --features candle --bin download_model
+	$(error Set LLM to ollama (current: $(LLM)))
 endif
 
 check-ollama: ## Diagnose Ollama setup (local vs Docker, model availability)

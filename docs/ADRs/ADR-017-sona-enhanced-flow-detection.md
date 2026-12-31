@@ -132,6 +132,10 @@ sona = ["dep:ruvector-core", "dep:ruvector-sona"]
 
 The system still works without either crate installed (heuristic-only fallback); the `sona` feature pulls in both HNSW-backed retrieval and the self-learning layer.
 
+> **Update (2026-12-30): `hnsw_rs` replaced `ruvector-core`.** `ruvector-core` needs `chrono` and `bincode`, which are
+> unmaintained (RUSTSEC-2026-0543, RUSTSEC-2025-0141). Finima used only its vector search, so it now calls `hnsw_rs`
+> directly. `ruvector-sona`, the `sona` feature and the `ruvector` config value are unchanged.
+>
 > **Phase 0 spike findings (2026-04-17):**
 >
 > 1. **Crate naming correction.** The Rust crate is `ruvector-core` (not `ruvector`), and the self-learning crate is `ruvector-sona = "0.2.0"` — also on crates.io. The Phase 0 memo's earlier claim that SONA was unpublished was wrong.

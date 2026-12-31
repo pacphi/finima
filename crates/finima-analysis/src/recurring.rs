@@ -6,7 +6,8 @@
 
 use std::collections::HashMap;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
+use jiff::Span;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -21,7 +22,7 @@ use finima_core::types::Frequency;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TransactionForAnalysis {
     pub id: Uuid,
-    pub date: NaiveDate,
+    pub date: Date,
     /// Positive = income, negative = expense.
     pub amount: Decimal,
     pub description: String,
@@ -40,9 +41,9 @@ pub struct RecurringGroupCandidate {
     pub frequency: Frequency,
     pub avg_amount: Decimal,
     pub transaction_count: usize,
-    pub first_date: NaiveDate,
-    pub last_date: NaiveDate,
-    pub next_expected_date: Option<NaiveDate>,
+    pub first_date: Date,
+    pub last_date: Date,
+    pub next_expected_date: Option<Date>,
     pub annual_cost: Decimal,
     pub transactions: Vec<Uuid>,
 }
@@ -249,7 +250,7 @@ pub fn detect_recurring_with_config(
         // 3. Compute inter-date intervals.
         let intervals: Vec<i64> = txns
             .windows(2)
-            .map(|w| (w[1].date - w[0].date).num_days())
+            .map(|w| i64::from((w[1].date - w[0].date).get_days()))
             .collect();
 
         // 4. Classify frequency.
@@ -278,7 +279,7 @@ pub fn detect_recurring_with_config(
         //    sliding window so we don't surface noisy one-offs.
         if frequency == Frequency::Variable {
             let window_start =
-                last_date - chrono::Duration::days((config.variable_window_months as i64) * 30);
+                last_date - Span::new().days((config.variable_window_months as i64) * 30);
             let recent_count = txns.iter().filter(|t| t.date > window_start).count();
             if recent_count < config.min_occurrences_for_variable {
                 continue;
@@ -300,14 +301,14 @@ pub fn detect_recurring_with_config(
                 | Frequency::Variable
         ) {
             let min_span_days = (config.min_history_months as i64) * 30;
-            let observed_span_days = (last_date - first_date).num_days();
+            let observed_span_days = i64::from((last_date - first_date).get_days());
             if observed_span_days < min_span_days {
                 continue;
             }
         }
 
-        let next_expected_date =
-            nominal_interval(frequency).map(|d| last_date + chrono::Duration::days(d));
+        let next_expected_date = nominal_interval(frequency)
+            .and_then(|d| last_date.checked_add(Span::new().days(d)).ok());
 
         let annual_cost = avg_amount * occurrences_per_year(frequency);
 
@@ -341,7 +342,6 @@ pub fn detect_recurring_with_config(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
     use rust_decimal_macros::dec;
 
     /// Classification-only harness: disables the history-span floor so
@@ -360,7 +360,7 @@ mod tests {
     fn txn(id: u128, date: &str, amount: Decimal, merchant: &str) -> TransactionForAnalysis {
         TransactionForAnalysis {
             id: Uuid::from_u128(id),
-            date: NaiveDate::parse_from_str(date, "%Y-%m-%d").unwrap(),
+            date: date.parse().unwrap(),
             amount,
             description: merchant.to_string(),
             merchant_name: Some(merchant.to_string()),

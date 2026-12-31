@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -49,7 +49,7 @@ pub struct BudgetSuggestion {
 pub fn compute_budget_vs_actual(
     budgets: &[BudgetEntry],
     transactions: &[TransactionForAnalysis],
-    month: NaiveDate,
+    month: Date,
 ) -> Vec<BudgetVsActual> {
     let target_year = month.year();
     let target_month = month.month();
@@ -153,14 +153,13 @@ fn round_up_to(value: Decimal, step: Decimal) -> Decimal {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
     use rust_decimal_macros::dec;
     use uuid::Uuid;
 
     fn expense(date: &str, amount: Decimal, category: &str) -> TransactionForAnalysis {
         TransactionForAnalysis {
             id: Uuid::new_v4(),
-            date: NaiveDate::parse_from_str(date, "%Y-%m-%d").unwrap(),
+            date: date.parse().unwrap(),
             amount: -amount.abs(), // ensure negative
             description: format!("{} purchase", category),
             merchant_name: None,
@@ -179,11 +178,7 @@ mod tests {
             expense("2025-03-05", dec!(100), "food"),
             expense("2025-03-20", dec!(150), "food"),
         ];
-        let result = compute_budget_vs_actual(
-            &budgets,
-            &txns,
-            NaiveDate::from_ymd_opt(2025, 3, 1).unwrap(),
-        );
+        let result = compute_budget_vs_actual(&budgets, &txns, jiff::civil::date(2025, 3, 1));
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].spent, dec!(250));
         assert_eq!(result[0].remaining, dec!(250));
@@ -200,11 +195,7 @@ mod tests {
             expense("2025-03-05", dec!(150), "food"),
             expense("2025-03-20", dec!(100), "food"),
         ];
-        let result = compute_budget_vs_actual(
-            &budgets,
-            &txns,
-            NaiveDate::from_ymd_opt(2025, 3, 1).unwrap(),
-        );
+        let result = compute_budget_vs_actual(&budgets, &txns, jiff::civil::date(2025, 3, 1));
         assert_eq!(result[0].spent, dec!(250));
         assert!(result[0].remaining < Decimal::ZERO);
         assert!(result[0].percentage > 100.0);
@@ -220,11 +211,7 @@ mod tests {
             expense("2025-02-28", dec!(100), "food"), // previous month
             expense("2025-03-01", dec!(50), "food"),  // target month
         ];
-        let result = compute_budget_vs_actual(
-            &budgets,
-            &txns,
-            NaiveDate::from_ymd_opt(2025, 3, 1).unwrap(),
-        );
+        let result = compute_budget_vs_actual(&budgets, &txns, jiff::civil::date(2025, 3, 1));
         assert_eq!(result[0].spent, dec!(50));
     }
 

@@ -1,7 +1,7 @@
 use axum::extract::{Path, Query, State};
 use axum::response::IntoResponse;
 use axum::Json;
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -89,9 +89,9 @@ async fn recurring_group_portfolio_id(state: &AppState, group_id: Uuid) -> Resul
 #[derive(Debug, Serialize)]
 pub struct RecurringOccurrence {
     pub transaction_id: Uuid,
-    pub posting_date: NaiveDate,
-    pub posted_month: NaiveDate,
-    pub cycle_month: NaiveDate,
+    pub posting_date: Date,
+    pub posted_month: Date,
+    pub cycle_month: Date,
     pub amount: Decimal,
 }
 
