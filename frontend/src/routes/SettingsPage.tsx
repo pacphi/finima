@@ -358,13 +358,7 @@ function LlmTab() {
   }, [config.apiBaseUrl]);
 
   const providerLabel =
-    provider === 'ollama'
-      ? 'Ollama'
-      : provider === 'candle'
-        ? 'Candle (in-process)'
-        : provider === 'none'
-          ? 'None (disabled)'
-          : provider || '—';
+    provider === 'ollama' ? 'Ollama' : provider === 'none' ? 'None (disabled)' : provider || '—';
 
   const statusColor =
     llmStatus === 'ready'
@@ -443,8 +437,8 @@ function LlmTab() {
           {llmStatus === 'disabled' && (
             <p className="text-xs text-[var(--color-text-secondary)] mt-2">
               No LLM provider configured. Transactions are categorized using merchant lookup and
-              pattern matching. To enable AI categorization, set provider to &apos;ollama&apos; or
-              &apos;candle&apos; in config/llm.yaml.
+              pattern matching. To enable AI categorization, set provider to &apos;ollama&apos; in
+              config/llm.yaml.
             </p>
           )}
         </div>

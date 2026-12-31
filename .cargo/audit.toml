@@ -8,31 +8,10 @@
 
 [advisories]
 ignore = [
-    # rand unsoundness — `log` feature not enabled; vulnerable path compiled out
-    "RUSTSEC-2026-0097",
-
     # Unmaintained informational advisories for deep transitive deps
     "RUSTSEC-2025-0141",  # bincode
-    "RUSTSEC-2026-0105",  # core2 (yanked)
-    "RUSTSEC-2025-0057",  # fxhash
-    "RUSTSEC-2025-0119",  # number_prefix
     "RUSTSEC-2024-0436",  # paste
-
-    # zip < 9.0.0 extract() flaws — zip 8.6.0 (calamine) and 7.2.0 (candle-core)
-    # never call extract(); patched only in zip 9.x (breaking upgrades upstream)
-    "RUSTSEC-2026-0367",
-    "RUSTSEC-2026-0368",
-    "RUSTSEC-2026-0369",
 
     # unsafe-libyaml unmaintained (via serde_yaml in finima-api; no patched version)
     "RUSTSEC-2024-0449",
 ]
-
-[yanked]
-# core2 0.4.0 (pulled via mistralrs -> image -> ravif -> rav1e -> bitstream-io)
-# has all versions yanked from crates.io. The RUSTSEC-2026-0105 advisory above
-# already covers the unmaintained status; the separate "yanked" warning has no
-# advisory ID and cannot be filtered per-crate. Disable yanked checks until
-# the upstream ML stack migrates away from core2.
-enabled = false
-

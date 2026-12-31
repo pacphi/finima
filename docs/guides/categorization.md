@@ -23,9 +23,8 @@ the long tail of ambiguous descriptions.
 > semantic search) handle 80-95% of transactions without any LLM
 > configured. Transactions that remain uncategorized can be manually
 > categorized via the category dropdown in the Transactions page. The
-> LLM tier is opt-in -- enable it with `make start LLM=ollama` or
-> `make start LLM=candle` for higher accuracy on the remaining long
-> tail.
+> LLM tier is opt-in -- enable it with `make start LLM=ollama` for
+> higher accuracy on the remaining long tail.
 
 | Tier | Name            | Speed   | Typical Coverage | Confidence |
 | ---- | --------------- | ------- | ---------------- | ---------- |
@@ -175,8 +174,6 @@ The LLM calls a structured tool (`finima-llm/src/tool_defs.rs`) with:
 
 ### Backend-Specific Behavior
 
-- **Candle backend** (default): Grammar-constrained decoding ensures the
-  tool-call response is always valid JSON matching the schema.
 - **Ollama backend**: Response parsed defensively; malformed output handled
   gracefully.
 - **No LLM (`provider = "none"`)**: Tiers 0-2 still categorize transactions;

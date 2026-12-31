@@ -1,21 +1,16 @@
 //! LLM client abstraction for Finima.
 //!
 //! Provides a trait-based interface for transaction categorization
-//! via Candle (in-process) or Ollama (HTTP) backends.
+//! via an Ollama (HTTP) backend.
 
 pub mod batch_json;
 pub mod categorizer;
 pub mod client;
 pub mod enricher;
 pub mod error;
-pub mod hardware;
-pub mod model_download;
 pub mod prompts;
 pub mod tool_calling;
 pub mod tool_defs;
-
-#[cfg(feature = "candle")]
-pub mod candle_backend;
 
 // Re-export primary types for convenience.
 pub use batch_json::{
@@ -29,13 +24,9 @@ pub use client::{
 };
 pub use enricher::{normalize_merchant, titlecase};
 pub use error::LlmError;
-pub use hardware::{detect_hardware, resolve_model, HardwareProfile, ModelSelection};
 
 #[cfg(feature = "ollama")]
 pub use client::OllamaClient;
-
-#[cfg(feature = "candle")]
-pub use candle_backend::{CandleClient, CandleConfig};
 
 #[cfg(test)]
 mod tests {

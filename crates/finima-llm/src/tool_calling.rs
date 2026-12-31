@@ -1,8 +1,7 @@
 //! Shared tool-call response parsing for all LLM backends.
 //!
-//! Both OllamaClient and CandleClient produce OpenAI-compatible tool-call
-//! responses. This module extracts the parsing logic so it is written once
-//! and tested once.
+//! OllamaClient produces OpenAI-compatible tool-call responses. This module
+//! holds the parsing logic so any backend can share it.
 
 use rust_decimal::Decimal;
 

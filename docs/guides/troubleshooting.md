@@ -85,9 +85,9 @@ empty or shows generic values.
 
 ## 2a. Running Without an LLM
 
-If the LLM provider is set to `none`, or neither the `ollama` nor
-`candle` compile-time feature flag is enabled, no LLM is loaded. In
-this mode:
+If the LLM provider is set to `none`, or the `ollama`
+compile-time feature flag is not enabled, no LLM is loaded. In this
+mode:
 
 - Tiers 0-2 (merchant lookup, pattern engine, semantic search) still
   categorize transactions normally, handling 80-95% of common

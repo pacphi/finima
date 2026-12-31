@@ -77,8 +77,7 @@ pub struct RecurringEnrichment {
 #[allow(clippy::double_must_use)]
 pub trait LlmClient: Send + Sync {
     /// Warm up the backend so the first real request doesn't pay cold-start
-    /// latency. For Ollama this loads the model into GPU memory; for Candle
-    /// the model is already loaded in-process so this is a no-op.
+    /// latency. For Ollama this loads the model into GPU memory.
     async fn warmup(&self) -> Result<(), LlmError> {
         Ok(()) // Default no-op; providers override if needed.
     }

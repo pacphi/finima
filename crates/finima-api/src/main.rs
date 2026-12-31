@@ -198,26 +198,11 @@ fn spawn_llm_loader(state: state::AppState, config: &config::AppConfig) {
 
         let result: Result<Arc<dyn finima_llm::LlmClient>, String> =
             match llm_config.provider.as_str() {
-                #[cfg(feature = "candle")]
-                "candle" => {
-                    use finima_llm::{CandleClient, CandleConfig as LlmCandleConfig};
-                    let candle_cfg = LlmCandleConfig {
-                        model_id: llm_config.candle.model_id.clone(),
-                        model_path: llm_config.candle.model_path.clone(),
-                        quantization: llm_config.candle.quantization.clone(),
-                        device: llm_config.candle.device.clone(),
-                        context_length: llm_config.candle.context_length,
-                        threads: llm_config.candle.threads,
-                    };
-                    CandleClient::new(candle_cfg)
-                        .await
-                        .map(|c| Arc::new(c) as Arc<dyn finima_llm::LlmClient>)
-                        .map_err(|e| format!("Candle initialization failed: {e}"))
-                }
-                #[cfg(not(feature = "candle"))]
-                "candle" => {
-                    Err("Provider is 'candle' but the candle feature is not enabled".to_string())
-                }
+                "candle" => Err(
+                    "LLM provider 'candle' was removed; set llm.provider to 'ollama' or 'none' \
+                     (see ADR-010)"
+                        .to_string(),
+                ),
                 #[cfg(feature = "ollama")]
                 "ollama" if !llm_config.ollama.url.is_empty() => {
                     Ok(Arc::new(finima_llm::OllamaClient::with_config(

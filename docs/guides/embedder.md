@@ -109,8 +109,7 @@ the cache with `HF_HOME=/path/to/cache`.
 
 For Apple Silicon acceleration use `EMBEDDER=candle-metal`; for
 NVIDIA, `EMBEDDER=candle-cuda`. Plain `EMBEDDER=candle` auto-promotes
-to the best available accelerator detected by the Makefile (mirrors
-`LLM=candle`).
+to the best available accelerator detected by the Makefile.
 
 ## Metrics
 

@@ -7,24 +7,21 @@
 
 ## 1. Purpose
 
-Owns all LLM-powered features: transaction categorization, merchant name normalization, recurring payment detection and enrichment, and insight generation. This context transforms raw transaction data into structured, actionable financial intelligence. It includes hardware-aware model selection (GPU, Apple Silicon, CPU) and multi-backend support (Candle/mistral.rs, Ollama, or none) to run inference optimally on any deployment target.
+Owns all LLM-powered features: transaction categorization, merchant name normalization, recurring payment detection and enrichment, and insight generation. This context transforms raw transaction data into structured, actionable financial intelligence. Inference runs in Ollama, or is turned off (`none`).
 
 ## 2. Ubiquitous Language
 
-| Term                             | Definition                                                                                                                                                                                                                                                            |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Categorization**               | Assigning a `category` and `subcategory` to a transaction using the LLM's structured tool-calling capability.                                                                                                                                                         |
-| **Category**                     | A top-level spending classification. Fixed enum: housing, transportation, food_dining, utilities, healthcare, insurance, entertainment, shopping, personal_care, education, travel, gifts_donations, income, transfer, fees_charges, investment, debt_payment, other. |
-| **Subcategory**                  | A finer classification within a category (e.g., food_dining > restaurants, food_dining > groceries). Free-text, LLM-determined.                                                                                                                                       |
-| **Confidence Score**             | A 0.0-1.0 value from the LLM indicating certainty of categorization. Threshold: >= 0.7 auto-accepted, < 0.7 flagged for review.                                                                                                                                       |
-| **User Override**                | When a user manually changes a transaction's category. Stored in `user_category_overrides` and used as few-shot examples in future prompts.                                                                                                                           |
-| **Batch**                        | A group of up to 20 transactions sent to the LLM in a single call for throughput.                                                                                                                                                                                     |
-| **Recurring Group**              | A cluster of transactions from the same merchant at a regular interval (daily, weekly, monthly, etc.).                                                                                                                                                                |
-| **Frequency**                    | The detected interval of a recurring group: daily, weekly, biweekly, monthly, quarterly, semiannual, annual, or variable.                                                                                                                                             |
-| **Backend / Provider**           | The inference engine used to run the LLM. Options: `candle` (in-process via mistral.rs), `ollama` (HTTP to external Ollama process), `none` (no LLM; Tiers 0-2 handle categorization).                                                                                |
-| **Hardware Profile**             | Detected hardware capabilities (CUDA GPU, Metal/Apple Silicon, CPU with SIMD) used to auto-select optimal model variant and quantization.                                                                                                                             |
-| **Model Resolution**             | The process of mapping a hardware profile to a specific Gemma 4 variant (26B-A4B, E4B, or E2B) and quantization level (Q4_K_M).                                                                                                                                       |
-| **Grammar-Constrained Decoding** | A technique (used by the Candle/mistral.rs backend) that forces LLM token generation to produce valid JSON matching the tool schema, guaranteeing structural correctness.                                                                                             |
+| Term                   | Definition                                                                                                                                                                                                                                                            |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Categorization**     | Assigning a `category` and `subcategory` to a transaction using the LLM's structured tool-calling capability.                                                                                                                                                         |
+| **Category**           | A top-level spending classification. Fixed enum: housing, transportation, food_dining, utilities, healthcare, insurance, entertainment, shopping, personal_care, education, travel, gifts_donations, income, transfer, fees_charges, investment, debt_payment, other. |
+| **Subcategory**        | A finer classification within a category (e.g., food_dining > restaurants, food_dining > groceries). Free-text, LLM-determined.                                                                                                                                       |
+| **Confidence Score**   | A 0.0-1.0 value from the LLM indicating certainty of categorization. Threshold: >= 0.7 auto-accepted, < 0.7 flagged for review.                                                                                                                                       |
+| **User Override**      | When a user manually changes a transaction's category. Stored in `user_category_overrides` and used as few-shot examples in future prompts.                                                                                                                           |
+| **Batch**              | A group of up to 20 transactions sent to the LLM in a single call for throughput.                                                                                                                                                                                     |
+| **Recurring Group**    | A cluster of transactions from the same merchant at a regular interval (daily, weekly, monthly, etc.).                                                                                                                                                                |
+| **Frequency**          | The detected interval of a recurring group: daily, weekly, biweekly, monthly, quarterly, semiannual, annual, or variable.                                                                                                                                             |
+| **Backend / Provider** | The inference engine used to run the LLM. Options: `ollama` (HTTP to external Ollama process), `none` (no LLM; Tiers 0-2 handle categorization).                                                                                                                      |
 
 ## 3. Aggregates
 
@@ -100,8 +97,7 @@ trait LlmClient: Send + Sync {
 
 Implementations:
 
-- `CandleClient` (in-process via mistral.rs/Candle; grammar-constrained tool calling, hardware auto-detection). **Primary/default.**
-- `OllamaClient` (HTTP to Ollama `/api/chat`; external process required). **Alternative.**
+- `OllamaClient` (HTTP to Ollama `/api/chat`; external process required).
 - When `provider = "none"`: no LLM client is created. Tiers 0-2 handle categorization; unmatched transactions remain uncategorized.
 
 ### Categorizer
@@ -196,7 +192,6 @@ Expected Response:
 
 **Backend-specific behavior:**
 
-- **Candle backend:** Grammar-constrained decoding ensures the tool-call response is always valid JSON matching the schema. Malformed output is structurally impossible.
 - **Ollama backend:** The response is parsed defensively; malformed output is handled gracefully (see Section 8 — Resilience).
 
 ## 8. Resilience
@@ -208,9 +203,8 @@ Expected Response:
 ## 9. Test vs. Production Boundaries
 
 - **Mock LLM server:** A mock HTTP server returning canned tool-call responses is used **only in `test` and `development` environments** (`APP_ENV=test` or `APP_ENV=development`). It enables fast, deterministic integration tests without requiring a GPU or real model.
-- **Production (`APP_ENV=production`):** Always connects to the real Candle or Ollama endpoint configured in `config/production.yaml`. No mock fallbacks, no canned responses, no test data.
+- **Production (`APP_ENV=production`):** Always connects to the real Ollama endpoint configured in `config/production.yaml`. No mock fallbacks, no canned responses, no test data.
 - The `LlmClient` trait implementation is selected at startup based on configuration (`llm.provider`):
-  - `"candle"` (default) → `CandleClient` with hardware auto-detection.
   - `"ollama"` → `OllamaClient` pointing at configured URL.
-  - `"none"` or misconfigured → no LLM loaded; Tiers 0-2 handle categorization, unmatched transactions remain uncategorized.
+  - `"none"` (default) or misconfigured → no LLM loaded; Tiers 0-2 handle categorization, unmatched transactions remain uncategorized.
     There is no runtime mock switching in production.

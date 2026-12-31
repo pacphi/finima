@@ -274,28 +274,23 @@ automatically categorizes each transaction using AI.
 
 ### AI categorization
 
-By default, `make start` and `make dev` compile the backend with the
-**Candle** LLM backend. The Makefile auto-detects your hardware
-(Metal on macOS, CUDA on NVIDIA, CPU otherwise). On first startup
-the model downloads from HuggingFace (~4-5 GB).
-
-If you prefer to use **Ollama** instead (HTTP-based, runs in Docker):
+The LLM is optional and off by default. To use one, run **Ollama**
+(locally or in Docker):
 
 ```bash
-make start LLM=ollama     # starts Ollama container + pulls model
-make download-model LLM=ollama   # pull the default Gemma 4 model
+make start LLM=ollama            # uses local Ollama, or its container
+make download-model LLM=ollama   # pull the default model
 ```
 
-To run **without any LLM**:
+To run **without any LLM** (the default):
 
 ```bash
-make start LLM=none
+make start
 ```
 
 See the `.env.example` file and the
 [Maintainer Guide](maintainer-guide.md#llm-backend-configuration)
-for full configuration details (model selection, quantization,
-device, etc.).
+for full configuration details.
 
 > **Note:** Without an LLM, Tiers 0-2 (merchant lookup, pattern
 > engine, semantic search) still categorize 80-95% of transactions.

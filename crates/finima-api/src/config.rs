@@ -132,10 +132,6 @@ pub struct LlmConfig {
     #[serde(default)]
     #[allow(dead_code)]
     pub model: String,
-    /// Candle backend settings; read when the `candle` feature is enabled.
-    #[serde(default)]
-    #[allow(dead_code)]
-    pub candle: CandleConfig,
     /// Ollama backend settings; read when the `ollama` feature is enabled.
     #[serde(default)]
     #[allow(dead_code)]
@@ -183,55 +179,6 @@ fn default_parallel_requests() -> usize {
 }
 fn default_num_ctx() -> usize {
     4096
-}
-
-/// Candle backend configuration; fields are read when the `candle` feature is enabled.
-#[derive(Debug, Deserialize, Clone)]
-pub struct CandleConfig {
-    #[serde(default = "default_candle_model_id")]
-    #[allow(dead_code)]
-    pub model_id: String,
-    #[serde(default)]
-    #[allow(dead_code)]
-    pub model_path: String,
-    #[serde(default = "default_quantization")]
-    #[allow(dead_code)]
-    pub quantization: String,
-    #[serde(default = "default_device")]
-    #[allow(dead_code)]
-    pub device: String,
-    #[serde(default = "default_context_length")]
-    #[allow(dead_code)]
-    pub context_length: usize,
-    #[serde(default)]
-    #[allow(dead_code)]
-    pub threads: usize,
-}
-
-fn default_candle_model_id() -> String {
-    "google/gemma-4-E4B-it".to_string()
-}
-fn default_quantization() -> String {
-    "Q4_K_M".to_string()
-}
-fn default_device() -> String {
-    "auto".to_string()
-}
-fn default_context_length() -> usize {
-    8192
-}
-
-impl Default for CandleConfig {
-    fn default() -> Self {
-        Self {
-            model_id: default_candle_model_id(),
-            model_path: String::new(),
-            quantization: default_quantization(),
-            device: default_device(),
-            context_length: default_context_length(),
-            threads: 0,
-        }
-    }
 }
 
 /// Ollama backend configuration; fields are read when the `ollama` feature is enabled.
@@ -847,15 +794,8 @@ resend:
   api_key: ""
 
 llm:
-  provider: "candle"
+  provider: "ollama"
   model: "auto"
-  candle:
-    model_id: "google/gemma-4-E4B-it"
-    model_path: ""
-    quantization: "Q4_K_M"
-    device: "auto"
-    context_length: 8192
-    threads: 0
   ollama:
     url: "http://localhost:11434"
     model: "test-model"
@@ -915,9 +855,8 @@ categories:
         assert_eq!(cfg.server.port, 4000);
         assert_eq!(cfg.database.max_connections, 5);
         assert_eq!(cfg.auth.magic_link_expiry_minutes, 10);
-        assert_eq!(cfg.llm.provider, "candle");
+        assert_eq!(cfg.llm.provider, "ollama");
         assert_eq!(cfg.llm.model, "auto");
-        assert_eq!(cfg.llm.candle.model_id, "google/gemma-4-E4B-it");
         assert_eq!(cfg.feed.poll_interval_hours, 12);
         assert!(cfg.feed.sources.is_empty());
         assert_eq!(cfg.logging.level, "info");
@@ -998,8 +937,6 @@ by_account_id:
         assert!(cfg.resend.api_key.is_empty());
         assert_eq!(cfg.llm.ollama.url, "http://localhost:11434");
         assert_eq!(cfg.llm.ollama.model, "test-model");
-        assert_eq!(cfg.llm.candle.quantization, "Q4_K_M");
-        assert_eq!(cfg.llm.candle.context_length, 8192);
         assert_eq!(cfg.llm.batch_size, 20);
         assert_eq!(cfg.llm.confidence_threshold, 0.7);
         assert_eq!(cfg.llm.timeout_seconds, 60);
